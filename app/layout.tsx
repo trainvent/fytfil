@@ -5,12 +5,23 @@ import "@fontsource-variable/inter";
 import "./globals.css";
 
 const siteUrl = "https://fytfil.com";
+const title = "Fytfil – Mach die Welt vegan";
+const description =
+  "Starte deine vegane Kampagne in einer von zehn Städten. Probiere den Prototyp des rundenbasierten Strategiespiels direkt im Browser aus.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Fytfil – Die vegane Weltkampagne",
-  description:
-    "Starte in einer Stadt und verbreite Veganismus über Kontinente. Ein rundenbasiertes Strategiespiel auf der Weltkarte.",
+  title,
+  description,
+  openGraph: {
+    title,
+    description,
+    siteName: "Fytfil",
+    locale: "de_DE",
+    images: [
+      { url: "/earth.webp", alt: "Die Erde mit leuchtenden Städten bei Nacht" },
+    ],
+  },
   alternates: { canonical: siteUrl },
 };
 

@@ -29,7 +29,7 @@ npm ci
 npm run dev
 ```
 
-[Spiel öffnen](http://localhost:3000)
+[Startseite öffnen](http://localhost:3000) · [Direkt zum Prototyp](http://localhost:3000/prototyp)
 
 - `npm run lint` prüft den Code.
 - `npm test` baut die statische Version und testet Spielregeln und Bedienung mit Playwright in lokal installiertem Google Chrome.
@@ -41,4 +41,4 @@ Das Spiel lädt die fertige Karte aus `public/world.webp`. Die Küsten und Grenz
 
 Nur für Änderungen an der Grundkarte ist `npm run map` nötig. Beim ersten Lauf lädt das Skript die Höhendaten in `build/elevation/`. Spielregeln und Routen stehen in `app/game.ts`.
 
-Die Spielversion der Web-App, die Kartengrafik und ihre Erzeugung, die Tests und dieses README wurden mit KI-Unterstützung von OpenAI erstellt oder wesentlich überarbeitet.
+Die Startseite mit Erdgrafik, das Spiel, die Karte und ihre Erzeugung, die Tests und dieses README wurden mit KI-Unterstützung von OpenAI erstellt oder wesentlich überarbeitet.

@@ -1,316 +1,206 @@
 "use client";
 
-import { text } from "./de";
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import {
+  ArrowLeft,
   ArrowRight,
-  BusFront,
+  BookOpen,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  CircleHelp,
-  Earth,
   MapPin,
   Maximize,
   Minimize,
-  Network,
-  RotateCcw,
-  Store,
-  Utensils,
+  Pause,
+  Play,
+  UserRound,
   X,
 } from "lucide-react";
-import { World } from "./components/world";
-import {
-  type Action,
-  type Game,
-  available,
-  cities,
-  globalShare,
-  neighbors,
-  play,
-  result,
-  rules,
-  startGame,
-} from "./game";
+import { cities, rules } from "./game";
+import Planet from "./components/planet";
+import styles from "./poster.module.css";
 
-const berlin = cities.findIndex((city) => city.name === "Berlin");
-const campaigns = [
+const copy = {
+  category: "Rundenbasierte Strategie",
+  title: "Mach die Welt",
+  emphasis: "vegan.",
+  pitch: `Deine Bewegung beginnt in einer Stadt. Schaffst du es, in ${rules.months} Monaten ${rules.target} % der Welt für Veganismus zu gewinnen?`,
+  play: "Prototyp spielen",
+  guide: "So spielst du",
+  pause: "Animation anhalten",
+  resume: "Animation fortsetzen",
+  expand: "Vollbild",
+  shrink: "Vollbild verlassen",
+  close: "Schließen",
+  previous: "Zurück",
+  next: "Weiter",
+};
+const facts = [
+  { icon: UserRound, label: "Einzelspieler" },
+  { icon: MapPin, label: `${cities.length} Städte` },
+  { icon: CalendarDays, label: `${rules.months} Runden` },
+];
+const slides = [
   {
-    id: "festival",
-    name: "Streetfood",
-    icon: Store,
-    effect: `+${rules.festival} vor Ort`,
+    title: "Wähle deine Startstadt",
+    image: "/start-city.webp",
+    alt: "Weltkarte mit Berlin als Startstadt und vier direkten Verbindungen",
+    description: `In deiner ersten Stadt leben ${rules.initial} % der Menschen vegan. Die weißen Linien zeigen, welche Städte du von dort direkt erreichst.`,
   },
   {
-    id: "canteen",
-    name: "Vegane Mensa",
-    icon: Utensils,
-    effect: `+${rules.canteen} pro Monat`,
+    title: "Plane deine Kampagne",
+    image: "/campaign.webp",
+    alt: "Die drei Aktionen Streetfood, vegane Mensa und Städtetour",
+    description: `Du hast jeden Monat eine Aktion. Streetfood wirkt sofort, eine vegane Mensa jeden Monat. Ab ${rules.tourMinimum} % kannst du mit einer Tour alle verbundenen Städte erreichen.`,
   },
   {
-    id: "tour",
-    name: "Städtetour",
-    icon: BusFront,
-    effect: `+${rules.tour} je Zielstadt`,
+    title: "Erreiche neue Kontinente",
+    image: "/routes.webp",
+    alt: "Grüne Routen zwischen den Städten der Bewegung",
+    description: `Ab ${rules.spread} % in einer Stadt wächst die Bewegung in ihren Nachbarstädten von allein. Du gewinnst, wenn nach spätestens ${rules.months} Monaten im Schnitt ${rules.target} % vegan leben.`,
   },
-] as const;
-const format = (value: number) =>
-  value.toLocaleString("de-DE", { maximumFractionDigits: 1 });
+];
+const prototypeUrl = "/prototyp";
 
-function Guide() {
+function PlayLink() {
+  return (
+    <Link href={prototypeUrl} className={styles.play}>
+      <Play fill="currentColor" aria-hidden="true" />
+      {copy.play}
+    </Link>
+  );
+}
+
+function Walkthrough() {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [index, setIndex] = useState(0);
+  const slide = slides[index];
+  const last = index === slides.length - 1;
   return (
     <>
-      <h2>So spielst du</h2>
-      <p>
-        Erreiche in {rules.months} Monaten einen veganen Anteil von{" "}
-        {rules.target} % im Schnitt über alle {cities.length} Städte. Jede Stadt
-        zählt gleich viel.
-      </p>
-      <p>
-        Du startest mit {rules.initial} % in einer Stadt. Wähle jeden Monat eine
-        Aktion in einer Stadt mit veganer Community. Alle Zugewinne zählen in
-        Prozentpunkten.
-      </p>
-      <ul>
-        <li>
-          <b>Streetfood</b> bringt sofort {rules.festival} Punkte vor Ort.
-        </li>
-        <li>
-          <b>Vegane Mensa</b> bringt ab sofort jeden Monat {rules.canteen}{" "}
-          Punkte. Pro Stadt kannst du eine eröffnen.
-        </li>
-        <li>
-          <b>Städtetour</b> bringt jeder direkt verbundenen Stadt {rules.tour}{" "}
-          Punkte. Dafür brauchst du vor Ort {rules.tourMinimum} %.
-        </li>
-      </ul>
-      <p>
-        Ab {rules.spread} % wächst jede verbundene Stadt automatisch um einen
-        Punkt pro Monat. Die grünen Linien zeigen dir, wo das schon passiert.
-      </p>
-      <small>Alle Zahlen sind erfundene Spielwerte.</small>
+      <button
+        className={styles.guide}
+        onClick={() => {
+          setIndex(0);
+          ref.current?.showModal();
+        }}
+      >
+        <BookOpen aria-hidden="true" />
+        {copy.guide}
+      </button>
+      <dialog
+        className={styles.gallery}
+        ref={ref}
+        aria-label={copy.guide}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft" && index > 0) setIndex(index - 1);
+          if (e.key === "ArrowRight" && !last) setIndex(index + 1);
+        }}
+      >
+        <div className={styles.galleryHead}>
+          <span>
+            {copy.guide} · {index + 1} / {slides.length}
+          </span>
+          <button aria-label={copy.close} onClick={() => ref.current?.close()}>
+            <X />
+          </button>
+        </div>
+        <Image
+          src={slide.image}
+          alt={slide.alt}
+          width={1440}
+          height={900}
+          unoptimized
+        />
+        <div aria-live="polite">
+          <h2>{slide.title}</h2>
+          <p>{slide.description}</p>
+        </div>
+        <div className={styles.steps}>
+          <button disabled={!index} onClick={() => setIndex(index - 1)}>
+            <ArrowLeft />
+            {copy.previous}
+          </button>
+          {last ? (
+            <PlayLink />
+          ) : (
+            <button className={styles.play} onClick={() => setIndex(index + 1)}>
+              {copy.next}
+              <ArrowRight />
+            </button>
+          )}
+        </div>
+      </dialog>
     </>
   );
 }
 
 export default function Home() {
-  const [selected, select] = useState(berlin);
-  const [game, setGame] = useState<Game | null>(null);
-  const [modal, setModal] = useState<"guide" | "restart" | "end">("guide");
+  const [paused, setPaused] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const city = cities[selected];
-  const local = game?.support[selected] ?? 0;
-  const destinations = neighbors[selected];
-  const share = game ? globalShare(game) : 0;
-  const ended = game && result(game) !== "playing";
-
-  function show(view: typeof modal) {
-    setModal(view);
-    dialog.current?.showModal();
-  }
-  function reset() {
-    setGame(null);
-    dialog.current?.close();
-  }
-  function step(direction: number) {
-    select((selected + direction + cities.length) % cities.length);
-  }
-  function campaign(id: Action) {
-    if (!game) return;
-    const next = play(game, selected, id);
-    setGame(next);
-    if (result(next) !== "playing") show("end");
-  }
+  const [supportsFullscreen, setSupportsFullscreen] = useState(false);
   useEffect(() => {
-    const sync = () => setFullscreen(!!document.fullscreenElement);
+    const sync = () => {
+      setFullscreen(!!document.fullscreenElement);
+      setSupportsFullscreen(document.fullscreenEnabled);
+    };
+    sync();
     document.addEventListener("fullscreenchange", sync);
     return () => document.removeEventListener("fullscreenchange", sync);
   }, []);
-  async function toggleFullscreen() {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else if (document.fullscreenEnabled)
-      await document.documentElement.requestFullscreen();
-  }
-  const sources = destinations.filter((id) => game?.support[id]);
-  const connected = sources.length ? sources : destinations;
-
+  const motionLabel = paused ? copy.resume : copy.pause;
+  const screenLabel = fullscreen ? copy.shrink : copy.expand;
   return (
-    <main className={game ? "playing" : ""}>
-      <World game={game} selected={selected} select={select} />
-      <header>
+    <main className={styles.poster} data-paused={paused}>
+      <Planet />
+      <header className={styles.masthead}>
         <div className="brand">
           <span />
           FYT<span className="accent">FIL</span>
         </div>
-        {!game ? (
-          <div className="mission">
-            <h1>{text.startCity}</h1>
-            <p>
-              {text.missionStart} <strong>{text.missionGoal}</strong>{" "}
-              {text.missionEnd}
-            </p>
-          </div>
-        ) : (
-          <div className="score" aria-live="polite">
-            <div>
-              <CalendarDays />
-              <span>
-                {text.month}{" "}
-                <b>
-                  {game.monthsPlayed + (ended ? 0 : 1)} / {rules.months}
-                </b>
-              </span>
-            </div>
-            <div>
-              <Earth />
-              <span>
-                {text.vegan}{" "}
-                <b>
-                  {format(share)} / {rules.target} %
-                </b>
-              </span>
-              <progress
-                aria-label={text.goal}
-                value={share}
-                max={rules.target}
-              />
-            </div>
-          </div>
-        )}
-        <nav>
-          {game && (
-            <button aria-label={text.restart} onClick={() => show("restart")}>
-              <RotateCcw />
+        <div className={styles.controls}>
+          <button
+            className={styles.motion}
+            aria-label={motionLabel}
+            title={motionLabel}
+            onClick={() => setPaused(!paused)}
+          >
+            {paused ? <Play /> : <Pause />}
+          </button>
+          {supportsFullscreen && (
+            <button
+              aria-label={screenLabel}
+              title={screenLabel}
+              onClick={() =>
+                fullscreen
+                  ? document.exitFullscreen()
+                  : document.documentElement.requestFullscreen()
+              }
+            >
+              {fullscreen ? <Minimize /> : <Maximize />}
             </button>
           )}
-          <button aria-label={text.guide} onClick={() => show("guide")}>
-            <CircleHelp />
-          </button>
-          <button
-            className="expand"
-            aria-label={text.fullscreen}
-            onClick={toggleFullscreen}
-          >
-            {fullscreen ? <Minimize /> : <Maximize />}
-          </button>
-        </nav>
-      </header>
-      <section className="dock">
-        <div className="picker">
-          <button aria-label={text.previous} onClick={() => step(-1)}>
-            <ChevronLeft />
-          </button>
-          <div aria-live="polite">
-            <small>{city.country}</small>
-            <h2>
-              {city.name}
-              {game && <em> {local} %</em>}
-            </h2>
-          </div>
-          <button aria-label={text.next} onClick={() => step(1)}>
-            <ChevronRight />
-          </button>
         </div>
-        {!game ? (
-          <>
-            <div className="connections">
-              <Network />
-              <div>
-                <b>
-                  {destinations.length} {text.connections}
-                </b>
-                <span>
-                  {destinations.map((i) => cities[i].name).join(" · ")}
-                </span>
-              </div>
-            </div>
-            <button
-              className="primary"
-              onClick={() => setGame(startGame(selected))}
-            >
-              {text.start} <ArrowRight />
-            </button>
-          </>
-        ) : ended ? (
-          <button className="primary" onClick={() => show("end")}>
-            {text.result} <ArrowRight />
-          </button>
-        ) : !local ? (
-          <div className="offline">
-            <MapPin />
-            <div>
-              <b>{text.empty}</b>
-              <span>{text.reachVia(connected.map((i) => cities[i].name))}</span>
-            </div>
-          </div>
-        ) : (
-          <div className="actions">
-            {campaigns.map(({ id, name, icon: Icon, effect }) => {
-              const disabled = !available(game, selected, id);
-              let detail: string = effect;
-              if (disabled) {
-                if (id === "tour")
-                  detail =
-                    local < rules.tourMinimum ? text.tourLocked : text.full;
-                else
-                  detail =
-                    id === "canteen" && game.canteens[selected]
-                      ? text.opened
-                      : text.full;
-              }
-              return (
-                <button
-                  key={id}
-                  disabled={disabled}
-                  onClick={() => campaign(id)}
-                >
-                  <Icon />
-                  <span>
-                    {name}
-                    <small>{detail}</small>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+      </header>
+      <section className={styles.pitch}>
+        <div className={styles.category}>{copy.category}</div>
+        <h1>
+          {copy.title} <em>{copy.emphasis}</em>
+        </h1>
+        <p>{copy.pitch}</p>
+        <div className={styles.calls}>
+          <PlayLink />
+          <Walkthrough />
+        </div>
       </section>
-      <dialog
-        ref={dialog}
-        aria-label={modal === "guide" ? text.guide : text.campaign}
-      >
-        <button
-          className="close"
-          aria-label={text.close}
-          onClick={() => dialog.current?.close()}
-        >
-          <X />
-        </button>
-        {modal === "guide" ? (
-          <Guide />
-        ) : modal === "end" && game ? (
-          <>
-            <small>{text.after(game.monthsPlayed)}</small>
-            <h2>{result(game) === "won" ? text.won : text.lost}</h2>
-            <p>
-              {text.worldwide} <strong>{format(share)} %</strong>{" "}
-              {text.reach(game.support.filter(Boolean).length)}
-            </p>
-            <button className="primary" onClick={reset}>
-              {text.replay} <RotateCcw />
-            </button>
-          </>
-        ) : (
-          <>
-            <h2>{text.restartTitle}</h2>
-            <p>{text.warning}</p>
-            <button className="primary" onClick={reset}>
-              {text.restart} <RotateCcw />
-            </button>
-          </>
-        )}
-      </dialog>
+      <div className={styles.facts}>
+        {facts.map(({ icon: Icon, label }) => (
+          <span key={label}>
+            <Icon aria-hidden="true" />
+            {label}
+          </span>
+        ))}
+      </div>
     </main>
   );
 }

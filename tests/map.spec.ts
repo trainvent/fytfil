@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("play through a campaign and return to the map", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  await page.goto("/prototyp");
   const button = (name: string) => page.getByRole("button", { name });
   await button("Spielregeln").click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -29,7 +29,7 @@ test("play through a campaign and return to the map", async ({ page }) => {
 
 test("navigate, zoom and restart on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto("/");
+  await page.goto("/prototyp");
   const button = (name: string) => page.getByRole("button", { name });
   await button("Vergrößern").click();
   await button("Zur Auswahl").click();
