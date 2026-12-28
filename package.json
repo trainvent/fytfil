@@ -5,22 +5,34 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
+    "start": "sirv out --port 3000",
+    "lint": "eslint",
+    "map": "node scripts/draw-world.mjs",
+    "test": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "lucide-react": "^1.96.0",
     "next": "16.2.4",
     "react": "19.2.4",
     "react-dom": "19.2.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "d3-geo": "^3.1.2",
     "eslint": "^9",
     "eslint-config-next": "16.2.4",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "sirv-cli": "^3.0.1",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "topojson-client": "^3.1.0",
+    "typescript": "^5",
+    "world-atlas": "^2.0.2"
   }
 }

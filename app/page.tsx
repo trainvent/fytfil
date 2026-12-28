@@ -1,225 +1,316 @@
-import Link from "next/link";
-import WaitlistForm from "./components/WaitlistForm";
+"use client";
 
-const features = [
+import { text } from "./de";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  BusFront,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  CircleHelp,
+  Earth,
+  MapPin,
+  Maximize,
+  Minimize,
+  Network,
+  RotateCcw,
+  Store,
+  Utensils,
+  X,
+} from "lucide-react";
+import { World } from "./components/world";
+import {
+  type Action,
+  type Game,
+  available,
+  cities,
+  globalShare,
+  neighbors,
+  play,
+  result,
+  rules,
+  startGame,
+} from "./game";
+
+const berlin = cities.findIndex((city) => city.name === "Berlin");
+const campaigns = [
   {
-    icon: "🌱",
-    title: "Plant-Powered Feed",
-    description:
-      "Follow vegans, activists, chefs, and creators. Your feed, curated for a cruelty-free lifestyle.",
+    id: "festival",
+    name: "Streetfood",
+    icon: Store,
+    effect: `+${rules.festival} vor Ort`,
   },
   {
-    icon: "🥗",
-    title: "Recipe Discovery",
-    description:
-      "Share and explore thousands of plant-based recipes from the community — from quick lunches to gourmet dinners.",
+    id: "canteen",
+    name: "Vegane Mensa",
+    icon: Utensils,
+    effect: `+${rules.canteen} pro Monat`,
   },
   {
-    icon: "🐾",
-    title: "Activism & Advocacy",
-    description:
-      "Organise events, sign petitions, and amplify campaigns that protect animals and our planet.",
+    id: "tour",
+    name: "Städtetour",
+    icon: BusFront,
+    effect: `+${rules.tour} je Zielstadt`,
   },
-  {
-    icon: "💬",
-    title: "Real Conversations",
-    description:
-      "Connect in topic-based communities: sustainability, zero-waste, fitness, travel, and more.",
-  },
-  {
-    icon: "🌍",
-    title: "Global Community",
-    description:
-      "Join millions of vegans from every corner of the world. Share your journey, find support, spark change.",
-  },
-  {
-    icon: "🔒",
-    title: "Values-First Design",
-    description:
-      "Built with privacy in mind, free from animal-product ads, and moderated by community guidelines you helped write.",
-  },
-];
+] as const;
+const format = (value: number) =>
+  value.toLocaleString("de-DE", { maximumFractionDigits: 1 });
+
+function Guide() {
+  return (
+    <>
+      <h2>So spielst du</h2>
+      <p>
+        Erreiche in {rules.months} Monaten einen veganen Anteil von{" "}
+        {rules.target} % im Schnitt über alle {cities.length} Städte. Jede Stadt
+        zählt gleich viel.
+      </p>
+      <p>
+        Du startest mit {rules.initial} % in einer Stadt. Wähle jeden Monat eine
+        Aktion in einer Stadt mit veganer Community. Alle Zugewinne zählen in
+        Prozentpunkten.
+      </p>
+      <ul>
+        <li>
+          <b>Streetfood</b> bringt sofort {rules.festival} Punkte vor Ort.
+        </li>
+        <li>
+          <b>Vegane Mensa</b> bringt ab sofort jeden Monat {rules.canteen}{" "}
+          Punkte. Pro Stadt kannst du eine eröffnen.
+        </li>
+        <li>
+          <b>Städtetour</b> bringt jeder direkt verbundenen Stadt {rules.tour}{" "}
+          Punkte. Dafür brauchst du vor Ort {rules.tourMinimum} %.
+        </li>
+      </ul>
+      <p>
+        Ab {rules.spread} % wächst jede verbundene Stadt automatisch um einen
+        Punkt pro Monat. Die grünen Linien zeigen dir, wo das schon passiert.
+      </p>
+      <small>Alle Zahlen sind erfundene Spielwerte.</small>
+    </>
+  );
+}
 
 export default function Home() {
+  const [selected, select] = useState(berlin);
+  const [game, setGame] = useState<Game | null>(null);
+  const [modal, setModal] = useState<"guide" | "restart" | "end">("guide");
+  const [fullscreen, setFullscreen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const city = cities[selected];
+  const local = game?.support[selected] ?? 0;
+  const destinations = neighbors[selected];
+  const share = game ? globalShare(game) : 0;
+  const ended = game && result(game) !== "playing";
+
+  function show(view: typeof modal) {
+    setModal(view);
+    dialog.current?.showModal();
+  }
+  function reset() {
+    setGame(null);
+    dialog.current?.close();
+  }
+  function step(direction: number) {
+    select((selected + direction + cities.length) % cities.length);
+  }
+  function campaign(id: Action) {
+    if (!game) return;
+    const next = play(game, selected, id);
+    setGame(next);
+    if (result(next) !== "playing") show("end");
+  }
+  useEffect(() => {
+    const sync = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  async function toggleFullscreen() {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (document.fullscreenEnabled)
+      await document.documentElement.requestFullscreen();
+  }
+  const sources = destinations.filter((id) => game?.support[id]);
+  const connected = sources.length ? sources : destinations;
+
   return (
-    <div className="flex flex-col min-h-screen bg-white text-gray-900">
-      {/* ── Navbar ── */}
-      <header className="sticky top-0 z-50 bg-white/80 backdrop-blur border-b border-gray-100">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <span className="text-2xl font-extrabold tracking-tight text-green-600">
-            fytfil
-          </span>
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-gray-600">
-            <a href="#features" className="hover:text-green-600 transition-colors">
-              Features
-            </a>
-            <a href="#why" className="hover:text-green-600 transition-colors">
-              Why Fytfil
-            </a>
-            <a href="#join" className="hover:text-green-600 transition-colors">
-              Join
-            </a>
-          </nav>
-          <a
-            href="#join"
-            className="rounded-full bg-green-600 px-5 py-2 text-sm font-semibold text-white shadow hover:bg-green-700 transition-colors"
-          >
-            Get Early Access
-          </a>
+    <main className={game ? "playing" : ""}>
+      <World game={game} selected={selected} select={select} />
+      <header>
+        <div className="brand">
+          <span />
+          FYT<span className="accent">FIL</span>
         </div>
-      </header>
-
-      <main className="flex-1">
-        {/* ── Hero ── */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-green-50 via-white to-emerald-50 py-28 px-6">
-          <div className="max-w-4xl mx-auto text-center">
-            <span className="inline-block mb-4 rounded-full bg-green-100 px-4 py-1.5 text-sm font-semibold text-green-700 uppercase tracking-wide">
-              Launching Soon
-            </span>
-            <h1 className="text-5xl sm:text-6xl lg:text-7xl font-extrabold leading-tight tracking-tight">
-              The Social Platform{" "}
-              <span className="text-green-600">Built for Vegans</span>
-            </h1>
-            <p className="mt-6 max-w-2xl mx-auto text-xl text-gray-500 leading-relaxed">
-              Fytfil is where plant-based living meets community. Share recipes,
-              spark conversations, discover activism, and connect with millions of
-              people who share your values — all in one place.
+        {!game ? (
+          <div className="mission">
+            <h1>{text.startCity}</h1>
+            <p>
+              {text.missionStart} <strong>{text.missionGoal}</strong>{" "}
+              {text.missionEnd}
             </p>
-            <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center">
-              <a
-                href="#join"
-                className="rounded-full bg-green-600 px-8 py-4 text-base font-semibold text-white shadow-lg hover:bg-green-700 transition-colors"
-              >
-                Join the Waitlist
-              </a>
-              <a
-                href="#features"
-                className="rounded-full border border-green-200 bg-white px-8 py-4 text-base font-semibold text-green-700 hover:bg-green-50 transition-colors"
-              >
-                Explore Features
-              </a>
-            </div>
           </div>
-
-          {/* decorative blobs */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-32 -left-32 h-96 w-96 rounded-full bg-green-100 opacity-40 blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-emerald-100 opacity-40 blur-3xl"
-          />
-        </section>
-
-        {/* ── Features ── */}
-        <section id="features" className="py-24 px-6 bg-white">
-          <div className="max-w-6xl mx-auto">
-            <div className="text-center mb-16">
-              <h2 className="text-4xl font-extrabold">
-                Everything you love about social media —{" "}
-                <span className="text-green-600">reimagined</span>
-              </h2>
-              <p className="mt-4 text-lg text-gray-500 max-w-xl mx-auto">
-                We took inspiration from the platforms you already use and rebuilt
-                them around compassion, community, and the planet.
-              </p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-              {features.map(({ icon, title, description }) => (
-                <div
-                  key={title}
-                  className="rounded-2xl border border-gray-100 bg-gray-50 p-8 hover:shadow-md transition-shadow"
-                >
-                  <div className="text-4xl mb-4">{icon}</div>
-                  <h3 className="text-lg font-bold mb-2">{title}</h3>
-                  <p className="text-gray-500 text-sm leading-relaxed">
-                    {description}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ── Why Fytfil ── */}
-        <section
-          id="why"
-          className="py-24 px-6 bg-gradient-to-br from-green-600 to-emerald-500 text-white"
-        >
-          <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-16 items-center">
+        ) : (
+          <div className="score" aria-live="polite">
             <div>
-              <h2 className="text-4xl font-extrabold leading-tight">
-                X.com for vegans — built by the community, for the community
-              </h2>
-              <p className="mt-6 text-green-100 text-lg leading-relaxed">
-                Mainstream social media is loud, distracting, and driven by ad
-                algorithms that don&apos;t reflect your values. Fytfil is
-                different. Every design decision starts with one question:{" "}
-                <em>is this good for vegans and the planet?</em>
-              </p>
-              <ul className="mt-8 space-y-3 text-green-50 text-sm">
-                {[
-                  "No animal-product advertising",
-                  "Chronological feed option",
-                  "Community-led moderation",
-                  "Open-source roadmap",
-                  "Carbon-neutral infrastructure",
-                ].map((item) => (
-                  <li key={item} className="flex items-center gap-3">
-                    <span className="text-green-300 font-bold">✓</span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
+              <CalendarDays />
+              <span>
+                {text.month}{" "}
+                <b>
+                  {game.monthsPlayed + (ended ? 0 : 1)} / {rules.months}
+                </b>
+              </span>
             </div>
-            <div className="rounded-3xl bg-white/10 p-10 text-center backdrop-blur">
-              <p className="text-6xl font-extrabold">🌿</p>
-              <p className="mt-4 text-2xl font-bold">
-                Your voice. Your values. Your platform.
-              </p>
-              <p className="mt-3 text-green-100 text-sm">
-                Built on the belief that social media should reflect the world
-                we&apos;re trying to create.
-              </p>
+            <div>
+              <Earth />
+              <span>
+                {text.vegan}{" "}
+                <b>
+                  {format(share)} / {rules.target} %
+                </b>
+              </span>
+              <progress
+                aria-label={text.goal}
+                value={share}
+                max={rules.target}
+              />
             </div>
           </div>
-        </section>
-
-        {/* ── CTA / Join ── */}
-        <section id="join" className="py-24 px-6 bg-white">
-          <div className="max-w-2xl mx-auto text-center">
-            <h2 className="text-4xl font-extrabold">
-              Be the first on{" "}
-              <span className="text-green-600">Fytfil</span>
-            </h2>
-            <p className="mt-4 text-gray-500 text-lg">
-              We&apos;re opening our doors to early adopters. Sign up below and
-              we&apos;ll send you an invite when your spot is ready.
-            </p>
-            <WaitlistForm />
-            <p className="mt-4 text-xs text-gray-400">
-              No spam. Unsubscribe anytime. 100% plant-based.
-            </p>
-          </div>
-        </section>
-      </main>
-
-      {/* ── Footer ── */}
-      <footer className="border-t border-gray-100 bg-gray-50 py-10 px-6">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-gray-500">
-          <span className="font-bold text-green-600 text-lg">fytfil</span>
-          <p>© {new Date().getFullYear()} Fytfil. Made with 💚 for the planet.</p>
-          <Link
-            href="https://next.trainvent.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-green-600 transition-colors underline underline-offset-2"
+        )}
+        <nav>
+          {game && (
+            <button aria-label={text.restart} onClick={() => show("restart")}>
+              <RotateCcw />
+            </button>
+          )}
+          <button aria-label={text.guide} onClick={() => show("guide")}>
+            <CircleHelp />
+          </button>
+          <button
+            className="expand"
+            aria-label={text.fullscreen}
+            onClick={toggleFullscreen}
           >
-            next.trainvent.com
-          </Link>
+            {fullscreen ? <Minimize /> : <Maximize />}
+          </button>
+        </nav>
+      </header>
+      <section className="dock">
+        <div className="picker">
+          <button aria-label={text.previous} onClick={() => step(-1)}>
+            <ChevronLeft />
+          </button>
+          <div aria-live="polite">
+            <small>{city.country}</small>
+            <h2>
+              {city.name}
+              {game && <em> {local} %</em>}
+            </h2>
+          </div>
+          <button aria-label={text.next} onClick={() => step(1)}>
+            <ChevronRight />
+          </button>
         </div>
-      </footer>
-    </div>
+        {!game ? (
+          <>
+            <div className="connections">
+              <Network />
+              <div>
+                <b>
+                  {destinations.length} {text.connections}
+                </b>
+                <span>
+                  {destinations.map((i) => cities[i].name).join(" · ")}
+                </span>
+              </div>
+            </div>
+            <button
+              className="primary"
+              onClick={() => setGame(startGame(selected))}
+            >
+              {text.start} <ArrowRight />
+            </button>
+          </>
+        ) : ended ? (
+          <button className="primary" onClick={() => show("end")}>
+            {text.result} <ArrowRight />
+          </button>
+        ) : !local ? (
+          <div className="offline">
+            <MapPin />
+            <div>
+              <b>{text.empty}</b>
+              <span>{text.reachVia(connected.map((i) => cities[i].name))}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="actions">
+            {campaigns.map(({ id, name, icon: Icon, effect }) => {
+              const disabled = !available(game, selected, id);
+              let detail: string = effect;
+              if (disabled) {
+                if (id === "tour")
+                  detail =
+                    local < rules.tourMinimum ? text.tourLocked : text.full;
+                else
+                  detail =
+                    id === "canteen" && game.canteens[selected]
+                      ? text.opened
+                      : text.full;
+              }
+              return (
+                <button
+                  key={id}
+                  disabled={disabled}
+                  onClick={() => campaign(id)}
+                >
+                  <Icon />
+                  <span>
+                    {name}
+                    <small>{detail}</small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+      <dialog
+        ref={dialog}
+        aria-label={modal === "guide" ? text.guide : text.campaign}
+      >
+        <button
+          className="close"
+          aria-label={text.close}
+          onClick={() => dialog.current?.close()}
+        >
+          <X />
+        </button>
+        {modal === "guide" ? (
+          <Guide />
+        ) : modal === "end" && game ? (
+          <>
+            <small>{text.after(game.monthsPlayed)}</small>
+            <h2>{result(game) === "won" ? text.won : text.lost}</h2>
+            <p>
+              {text.worldwide} <strong>{format(share)} %</strong>{" "}
+              {text.reach(game.support.filter(Boolean).length)}
+            </p>
+            <button className="primary" onClick={reset}>
+              {text.replay} <RotateCcw />
+            </button>
+          </>
+        ) : (
+          <>
+            <h2>{text.restartTitle}</h2>
+            <p>{text.warning}</p>
+            <button className="primary" onClick={reset}>
+              {text.restart} <RotateCcw />
+            </button>
+          </>
+        )}
+      </dialog>
+    </main>
   );
 }
