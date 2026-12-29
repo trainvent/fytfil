@@ -67,6 +67,28 @@ const mountain = [173, 161, 142],
 const slope = 0.18;
 const raw = { width, height, channels: 3 };
 const pixels = Buffer.alloc(width * height * raw.channels);
+// The shader reads land coverage, terrain variation and ice extent separately.
+const habitat = globe ? Buffer.alloc(pixels.length) : null;
+const arcticEdge = 73;
+const antarcticEdge = 63;
+const iceMargin = 17;
+const polarStart = 54;
+const polarBlend = 15;
+function polarDetail(lng, lat, detail) {
+  const blend = clamp((Math.abs(lat) - polarStart) / polarBlend);
+  if (!blend) return detail;
+  // Sample on a polar plane so the pack ice doesn't stretch into spokes.
+  const angle = (lng * Math.PI) / 180;
+  const radius = (90 - Math.abs(lat)) * scale;
+  const x = gridSize + radius * Math.cos(angle);
+  const y = gridSize + radius * Math.sin(angle);
+  const pack =
+    noise(x, y, 5) * 0.25 +
+    noise(x, y, 16) * 0.45 +
+    noise(x, y, 44) * 0.3 -
+    0.5;
+  return detail + (pack - detail) * blend;
+}
 for (let y = 0; y < height; y++) {
   for (let x = 0; x < width; x++) {
     const id = y * width + x;
@@ -80,6 +102,15 @@ for (let y = 0; y < height; y++) {
       noise(x, y, 105) * 0.32 -
       0.5;
     const tropical = clamp(1 - Math.abs(lat) / 40);
+    if (habitat) {
+      const sheet = lng > -72 && lng < -20 && lat > 59 && mask[id] > 0;
+      const edge = lat > 0 ? arcticEdge : antarcticEdge;
+      const variation = polarDetail(lng, lat, detail);
+      const cover = sheet ? 1 : (Math.abs(lat) - edge) / iceMargin + 0.2;
+      habitat[3 * id] = mask[id];
+      habitat[3 * id + 1] = Math.round(255 * clamp(0.5 + variation * 1.65));
+      habitat[3 * id + 2] = Math.round(255 * clamp(cover + variation * 0.85));
+    }
     let color = mix(
       sea,
       bay,
@@ -202,3 +233,9 @@ await sharp(pixels, { raw })
   .composite([{ input: lines }])
   .webp({ quality: 90 })
   .toFile(globe ? "game/assets/globe.webp" : "public/world.webp");
+if (habitat) {
+  await sharp(habitat, { raw })
+    .resize(width / 2)
+    .webp({ lossless: true })
+    .toFile("game/assets/habitat.webp");
+}

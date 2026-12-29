@@ -1,5 +1,5 @@
 use crate::{
-    Intent, Overlay, Session,
+    Intent, Overlay, Session, View,
     campaign::{ACTIONS, COUNT},
     globe::Orbit,
     hud::{Control, Marker},
@@ -38,6 +38,19 @@ fn shortcut(keys: &ButtonInput<KeyCode>, session: &Session) -> Option<Intent> {
         }
         return None;
     }
+    if session.view != View::Network {
+        if keys.just_pressed(KeyCode::Space) {
+            return Some(Compare);
+        }
+        let ended = session.game.as_ref()?.outcome().is_some();
+        if keys.just_pressed(KeyCode::Enter) {
+            return Some(if ended { Reset } else { Network });
+        }
+        if !ended && (keys.just_pressed(KeyCode::Escape) || keys.just_pressed(KeyCode::KeyE)) {
+            return Some(Network);
+        }
+        return None;
+    }
     let bindings = [
         (KeyCode::ArrowLeft, Prev),
         (KeyCode::ArrowRight, Next),
@@ -51,6 +64,9 @@ fn shortcut(keys: &ButtonInput<KeyCode>, session: &Session) -> Option<Intent> {
     }
     if session.game.is_none() {
         return keys.just_pressed(KeyCode::Enter).then_some(Start);
+    }
+    if keys.just_pressed(KeyCode::KeyE) {
+        return Some(Planet);
     }
     if keys.just_pressed(KeyCode::KeyR) {
         return Some(Restart);
@@ -114,7 +130,7 @@ pub fn read(
         if let Some(control) = controls.iter().find(|c| c.rect.contains(point)) {
             return Some(control.command);
         }
-        if modal {
+        if modal || session.view != View::Network {
             return None;
         }
         (0..COUNT)

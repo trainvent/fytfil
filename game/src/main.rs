@@ -67,7 +67,13 @@ fn main() {
 enum Overlay {
     Help,
     Restart,
-    Result,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum View {
+    Network,
+    Planet,
+    Before,
 }
 
 #[derive(Resource)]
@@ -75,6 +81,7 @@ struct Session {
     game: Option<Campaign>,
     city: usize,
     overlay: Option<Overlay>,
+    view: View,
 }
 
 impl Default for Session {
@@ -83,6 +90,7 @@ impl Default for Session {
             game: None,
             city: BERLIN,
             overlay: None,
+            view: View::Network,
         }
     }
 }
@@ -98,7 +106,11 @@ enum Intent {
     Restart,
     Reset,
     Close,
-    Result,
+    Planet,
+    Compare,
+    Network,
+    Arctic,
+    Sahara,
     ZoomIn,
     ZoomOut,
     Center,
@@ -115,7 +127,23 @@ impl Session {
             Close => self.overlay = None,
             Help => self.overlay = Some(Overlay::Help),
             Restart => self.overlay = Some(Overlay::Restart),
-            Result => self.overlay = Some(Overlay::Result),
+            Planet => {
+                self.view = View::Planet;
+                orbit.sahara();
+            }
+            Compare => {
+                self.view = if self.view == View::Before {
+                    View::Planet
+                } else {
+                    View::Before
+                }
+            }
+            Network => {
+                self.view = View::Network;
+                orbit.focus(self.city);
+            }
+            Arctic => orbit.arctic(),
+            Sahara => orbit.sahara(),
             Reset => {
                 *self = Self::default();
                 *orbit = Orbit::default();
@@ -128,7 +156,7 @@ impl Session {
                 if let Some(game) = &mut self.game {
                     game.act(self.city, action);
                     if game.outcome().is_some() {
-                        self.overlay = Some(Overlay::Result)
+                        self.apply(Planet, orbit);
                     }
                 }
             }
@@ -148,6 +176,24 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn comparing_the_planet_does_not_spend_a_turn() {
+        let mut session = Session::default();
+        let mut orbit = Orbit::default();
+        session.apply(Intent::Start, &mut orbit);
+        session.apply(Intent::Act(Action::Festival), &mut orbit);
+        let snapshot = session.game.clone();
+        for cmd in [Intent::Planet, Intent::Arctic, Intent::Compare] {
+            session.apply(cmd, &mut orbit);
+        }
+        assert!(session.view == View::Before);
+        session.apply(Intent::Compare, &mut orbit);
+        assert!(session.view == View::Planet);
+        session.apply(Intent::Network, &mut orbit);
+        assert!(session.view == View::Network);
+        assert_eq!(snapshot, session.game);
+    }
 
     #[test]
     fn changing_cities_and_cancelling_restart_preserve_progress() {

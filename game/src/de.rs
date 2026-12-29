@@ -6,7 +6,16 @@ pub const CHOOSE: &str = "WÄHLE DEINE STARTSTADT";
 pub const NEW: &str = "NEU";
 pub const CENTER: &str = "ZIEL";
 pub const START: &str = "KAMPAGNE STARTEN";
-pub const RESULT: &str = "ERGEBNIS";
+pub const PLANET: &str = "ERDE";
+pub const BEFORE: &str = "VORHER";
+pub const AFTER: &str = "NACHHER";
+pub const ARCTIC: &str = "ARKTIS";
+pub const SAHARA: &str = "SAHARA";
+pub const AGAIN: &str = "NOCH MAL";
+pub const ORIGINAL: &str = "DIE WELT ZU BEGINN";
+pub const TODAY: &str = "Vor deiner ersten Kampagne";
+pub const ORIGINAL_STORY: &str =
+    "Die Sahara reicht bis zum Roten Meer. Im Norden treibt Packeis zwischen Grönland und dem Pol.";
 pub const BACK: &str = "ZURÜCK";
 pub const CLOSE: &str = "SCHLIESSEN";
 
@@ -15,7 +24,7 @@ pub fn headline(session: &Session) -> (String, String) {
         let month = (game.month + 1).min(MONTHS);
         (
             format!("MONAT {month} / {MONTHS}     |     {} VEGAN", game.global()),
-            format!("Weltweites Ziel   {GOAL} %"),
+            format!("Ziel {GOAL} %   ·   {}", landscape(game.landscape())),
         )
     } else {
         (
@@ -45,6 +54,8 @@ pub fn news(game: &Campaign, compact: bool) -> String {
     let gap = if compact { " · " } else { "\n" };
     if let Some(e) = game.event() {
         format!("{}{gap}Bonus für {}", e.name, e.action.label())
+    } else if game.turning_point() {
+        dispatch(game.landscape()).into()
     } else {
         let gain: u16 = game.gains.iter().map(|&v| v as u16).sum();
         if gain > 0 {
@@ -60,12 +71,12 @@ pub fn news(game: &Campaign, compact: bool) -> String {
     }
 }
 
-pub fn dialog(session: &Session, overlay: Overlay) -> (&'static str, String, Option<&'static str>) {
+pub fn dialog(overlay: Overlay) -> (&'static str, String, Option<&'static str>) {
     match overlay {
         Overlay::Help => (
             "SO SPIELST DU",
             format!(
-                "Erreiche in {MONTHS} Monaten im Schnitt {GOAL} % über alle {COUNT} Städte.\n\nStarte mit {SEED} % in einer Stadt. Pro Monat hast du eine Aktion. Streetfood wirkt sofort, eine Mensa jeden Monat. Ab {TOUR_MIN} % erreicht eine Tour alle verbundenen Städte.\n\nAb {SPREAD} % schickt eine Stadt jeden Monat einen Punkt an jede Nachbarstadt. Grüne Aktionen bringen einen Bonus.\n\nZiehen zum Drehen, Mausrad oder zwei Finger zum Zoomen. Pfeile wechseln die Stadt, 1 bis 3 wählen Aktionen."
+                "Erreiche in {MONTHS} Monaten im Schnitt {GOAL} % über alle {COUNT} Städte. Je schneller du wächst, desto eher weicht die Dürre.\n\nStarte mit {SEED} % in einer Stadt. Pro Monat hast du eine Aktion. Streetfood wirkt sofort, eine Mensa jeden Monat. Ab {TOUR_MIN} % erreicht eine Tour alle verbundenen Städte.\n\nAb {SPREAD} % schickt eine Stadt jeden Monat einen Punkt an jede Nachbarstadt. Grüne Aktionen bringen einen Bonus.\n\nZiehe zum Drehen und zoome mit Mausrad oder zwei Fingern. Unter „Erde“ siehst du, wie sich die Welt verändert."
             ),
             None,
         ),
@@ -74,23 +85,6 @@ pub fn dialog(session: &Session, overlay: Overlay) -> (&'static str, String, Opt
             "Die laufende Kampagne geht verloren.".into(),
             Some("NEU STARTEN"),
         ),
-        Overlay::Result => {
-            let game = session.game.as_ref().unwrap();
-            (
-                if game.outcome() == Some(Outcome::Won) {
-                    "ZIEL ERREICHT!"
-                } else {
-                    "ZEIT ABGELAUFEN"
-                },
-                format!(
-                    "Nach {} Monaten leben weltweit {} vegan.\nDu hast {} von {COUNT} Städten erreicht.",
-                    game.month,
-                    game.global(),
-                    game.support.iter().filter(|&&n| n > 0).count()
-                ),
-                Some("NOCH MAL"),
-            )
-        }
     }
 }
 
@@ -109,4 +103,57 @@ pub fn origins(id: usize) -> String {
 }
 pub fn local(value: u8) -> String {
     format!("{value} % vegan")
+}
+
+pub fn landscape(state: Landscape) -> &'static str {
+    match state {
+        Landscape::Fires => "Großbrände",
+        Landscape::Drought => "Die Wüsten wachsen",
+        Landscape::Balance => "Am Kipppunkt",
+        Landscape::Recovery => "Die Erde erholt sich",
+        Landscape::Bloom => "Die Wüste blüht",
+    }
+}
+
+fn dispatch(state: Landscape) -> &'static str {
+    match state {
+        Landscape::Fires => "Feuer ziehen durch die letzten Wälder.",
+        Landscape::Drought => "Das Packeis bricht auf. Böden trocknen aus.",
+        Landscape::Balance => "Die Erde steht am Kipppunkt.",
+        Landscape::Recovery => "Im Sahel sprießen die ersten Gräser.",
+        Landscape::Bloom => "Grüne Täler durchziehen die Sahara.",
+    }
+}
+
+pub fn planet(game: &Campaign) -> (String, String, &'static str) {
+    let (title, story) = match game.outcome() {
+        Some(Outcome::Won) => (
+            "DIE GRÜNE WENDE",
+            "Eine Generation später ziehen sich grüne Täler durch die Sahara und Arabien. Das Packeis kehrt zurück.",
+        ),
+        Some(Outcome::Lost) => (
+            "DAS GESCHÄFT MIT DEM EIS",
+            "Eine Generation später brennen die Wälder. Milliardäre verkaufen das letzte Trinkwasser aus dem Polareis.",
+        ),
+        None => {
+            return (
+                landscape(game.landscape()).to_uppercase(),
+                format!(
+                    "Kampagne · {} von {MONTHS} Monaten · {} vegan",
+                    game.month,
+                    game.global()
+                ),
+                dispatch(game.landscape()),
+            );
+        }
+    };
+    (
+        title.into(),
+        format!(
+            "{} vegan · Ziel {GOAL} % · {} Monate",
+            game.global(),
+            game.month
+        ),
+        story,
+    )
 }

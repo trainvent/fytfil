@@ -5,6 +5,15 @@ pub const MONTHS: u8 = 18;
 pub const SEED: u8 = 5;
 pub const SPREAD: u8 = 20;
 pub const TOUR_MIN: u8 = 10;
+const TIME_PRESSURE: f32 = 0.35;
+const PACE_WEIGHT: f32 = 2.8;
+const LATE_PRESSURE: f32 = 3.5;
+const RECOVERY_WEIGHT: f32 = 0.6;
+const PROJECTION_LIMIT: f32 = 0.85;
+const FIRE_THRESHOLD: f32 = -0.55;
+const DROUGHT_THRESHOLD: f32 = -0.12;
+const RECOVERY_THRESHOLD: f32 = 0.12;
+const GREEN_THRESHOLD: f32 = 0.55;
 const MAX: u8 = 100;
 pub const COUNT: usize = 10;
 pub const BERLIN: usize = 4;
@@ -123,6 +132,31 @@ pub enum Outcome {
     Lost,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Landscape {
+    Fires,
+    Drought,
+    Balance,
+    Recovery,
+    Bloom,
+}
+
+impl Landscape {
+    pub fn from_score(value: f32) -> Self {
+        if value <= FIRE_THRESHOLD {
+            Self::Fires
+        } else if value <= DROUGHT_THRESHOLD {
+            Self::Drought
+        } else if value >= GREEN_THRESHOLD {
+            Self::Bloom
+        } else if value >= RECOVERY_THRESHOLD {
+            Self::Recovery
+        } else {
+            Self::Balance
+        }
+    }
+}
+
 pub struct Event {
     pub name: &'static str,
     pub action: Action,
@@ -146,6 +180,35 @@ impl Campaign {
 
     pub fn global(&self) -> String {
         format!("{:.1} %", self.total() as f32 / COUNT as f32).replace('.', ",")
+    }
+
+    // A fictional tug of war between elapsed time and the movement's reach.
+    fn score(month: u8, total: u16) -> f32 {
+        let progress = (total - SEED as u16) as f32 / (GOAL * COUNT as u16 - SEED as u16) as f32;
+        let time = month as f32 / MONTHS as f32;
+        let pace = progress - time;
+        let recovery = RECOVERY_WEIGHT * progress.powi(3);
+        (recovery + (PACE_WEIGHT + LATE_PRESSURE * time) * pace
+            - TIME_PRESSURE * time * (1. - progress))
+            .clamp(-PROJECTION_LIMIT, PROJECTION_LIMIT)
+    }
+
+    pub fn climate(&self) -> f32 {
+        match self.outcome() {
+            Some(Outcome::Won) => 1.,
+            Some(Outcome::Lost) => -1.,
+            None => Self::score(self.month, self.total()),
+        }
+    }
+
+    pub fn landscape(&self) -> Landscape {
+        Landscape::from_score(self.climate())
+    }
+
+    pub fn turning_point(&self) -> bool {
+        let gain: u16 = self.gains.iter().map(|&v| u16::from(v)).sum();
+        let previous = Self::score(self.month.saturating_sub(1), self.total() - gain);
+        self.landscape() != Landscape::from_score(previous)
     }
 
     pub fn outcome(&self) -> Option<Outcome> {
@@ -218,6 +281,36 @@ impl Campaign {
 mod tests {
     use super::*;
     #[test]
+    fn drought_can_be_reversed_and_invalid_actions_do_not_change_it() {
+        let mut game = Campaign::new(BERLIN);
+        assert_eq!(game.climate(), 0.);
+        assert!(!game.turning_point());
+        game.act(BERLIN, Tour);
+        assert_eq!(game.climate(), 0.);
+        for id in [BERLIN, 5, 7] {
+            game.act(id, Festival);
+        }
+        assert_eq!(game.landscape(), Landscape::Drought);
+        for id in [3, 2, 2, 2, 2] {
+            game.act(id, Festival);
+        }
+        assert_eq!(game.landscape(), Landscape::Recovery);
+        assert!(game.turning_point());
+    }
+
+    #[test]
+    fn growth_always_helps_at_the_same_point_in_time() {
+        for month in 1..=MONTHS {
+            let mut last = -1.;
+            for total in SEED as u16..=GOAL * COUNT as u16 {
+                let score = Campaign::score(month, total);
+                assert!(score >= last);
+                last = score;
+            }
+        }
+    }
+
+    #[test]
     fn one_hop_per_month() {
         let mut game = Campaign::new(BERLIN);
         game.act(BERLIN, Festival);
@@ -263,6 +356,7 @@ mod tests {
                 game = best;
             }
             assert_eq!(game.outcome(), Some(Outcome::Won), "{}", CITIES[start].name);
+            assert_eq!(game.climate(), 1.);
             let final_state = game.clone();
             game.act(start, Tour);
             assert_eq!(game, final_state);
@@ -282,5 +376,6 @@ mod tests {
         }
         assert_eq!(game.support[0], MAX);
         assert_eq!(game.outcome(), Some(Outcome::Lost));
+        assert_eq!(game.climate(), -1.);
     }
 }

@@ -15,6 +15,10 @@ cargo run --locked
 
 Wähle eine Startstadt und erreiche in 18 Monaten im Schnitt 60 % über alle zehn Städte. Streetfood bringt sofort 16 Punkte, eine Mensa jeden Monat 3 und eine Tour ab 10 % vor Ort je 5 in den verbundenen Städten. Jede Stadt hat eine Stärke. Alle drei Monate kommt ein zeitlich begrenzter Bonus hinzu. Beide Boni können sich addieren. Ab 20 % breitet sich die Bewegung entlang der grünen Routen von selbst aus. Beim Schließen endet die Partie.
 
+Der Globus beginnt mit der heutigen Landschaft. Bleibt die Bewegung hinter dem Monatsziel zurück, trocknen Böden aus und das Polareis schwindet. Wo viele Menschen vegan leben, erholt sich die Vegetation früher. Am Ende zeigt ein Zeitsprung die Welt eine Generation später. Diese beiden Zukunftsbilder und die Schwellenwerte sind für das Spiel erfunden.
+
+Mit „Erde“ oder E blendest du das Städtenetz aus. Wähle Sahara oder Arktis und nutze „Vorher“ oder die Leertaste für den direkten Vergleich. Mit „Zurück“ oder Escape geht die laufende Partie ohne Zeitverlust weiter.
+
 Ziehe zum Drehen, zoome mit dem Mausrad oder zwei Fingern und wähle Städte direkt auf dem Globus aus. Mit den Pfeiltasten wechselst du auch auf die Rückseite. Die Leertaste zentriert die ausgewählte Stadt. Eingabe startet die Partie, 1 bis 3 wählen Aktionen, H öffnet die Hilfe und R fragt vor dem Neustart nach.
 
 `cargo test --locked` prüft Kampagnen und Globus. Die Regeln stehen in `game/src/campaign.rs`, die Ansicht in `globe.rs` und `hud.rs`, die Steuerung in `input.rs`. Für die lokale Webversion mit WebGL 2 nach `npm ci` im Projektordner im Verzeichnis `game/` ausführen.
@@ -63,8 +67,8 @@ npm run dev
 
 Das Spiel lädt die fertige Karte aus `public/world.webp`. Die Küsten und Grenzen stammen von [Natural Earth über world-atlas](https://github.com/topojson/world-atlas). Das Relief nutzt [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) mit [Quellenangaben von Tilezen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), darunter GMTED2010 und ETOPO1. Die Vegetationsfarben, Straßennetze, Wahrzeichen und Spielrouten sind stilisiert.
 
-Bei Änderungen an der Grundkarte erzeugt `npm run map` die Website-Karte und `node scripts/draw-world.mjs --globe` die vollständige Kugeltextur in `game/assets/globe.webp`. Beim ersten Lauf lädt das Skript die Höhendaten in `build/elevation/`. Spielregeln und Routen der Website stehen in `app/game.ts`.
+Bei Änderungen an der Grundkarte erzeugt `npm run map` die Website-Karte und `node scripts/draw-world.mjs --globe` die Kugeltextur `globe.webp` sowie die Maske für Land, Gelände und Eis `habitat.webp` in `game/assets/`. Beim ersten Lauf lädt das Skript die Höhendaten in `build/elevation/`. Spielregeln und Routen der Website stehen in `app/game.ts`.
 
 Das Bevy-Spiel verwendet [Barlow und Barlow Condensed](https://github.com/jpt/barlow) unter der [SIL Open Font License](game/assets/OFL.txt).
 
-Die Startseite mit Erdgrafik, das Webspiel, das Bevy-Spiel samt 3D-Globus und Web-Build, die Kartenerzeugung, Tests und dieses README wurden mit KI-Unterstützung von OpenAI erstellt oder wesentlich überarbeitet.
+Die Startseite mit Erdgrafik, das Webspiel, das Bevy-Spiel samt Landschaftswandel und Web-Build, die Kartenerzeugung, Tests und dieses README wurden mit KI-Unterstützung von OpenAI erstellt oder wesentlich überarbeitet.

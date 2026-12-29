@@ -1,5 +1,5 @@
 use crate::{
-    Session,
+    Session, View,
     campaign::{CITIES, COUNT, ROUTES, SPREAD},
 };
 use bevy::{
@@ -11,6 +11,12 @@ use bevy::{
 };
 use std::f32::consts::{FRAC_PI_2, TAU};
 
+const SAHARA_CENTER: (f32, f32) = (23., 24.);
+const POLAR_CENTER: (f32, f32) = (-12., 82.);
+const CLIMATE_SPEED: f32 = 3.2;
+const SETTLED: f32 = 0.001;
+const EMBER_START: f32 = -0.48;
+const EMBER_PERIOD: f32 = 4.;
 const MIN_ZOOM: f32 = 1.;
 const MAX_ZOOM: f32 = 2.6;
 const ZOOM_STEP: f32 = 1.22;
@@ -47,6 +53,11 @@ pub struct Earth {
     atlas: Handle<Image>,
     #[uniform(2)]
     regions: [Vec4; COUNT],
+    #[texture(3)]
+    #[sampler(4)]
+    habitat: Handle<Image>,
+    #[uniform(5)]
+    climate: Vec4,
 }
 
 impl Material for Earth {
@@ -79,6 +90,14 @@ impl Default for Orbit {
 }
 
 impl Orbit {
+    pub fn sahara(&mut self) {
+        self.target = Vec2::new(SAHARA_CENTER.0.to_radians(), SAHARA_CENTER.1.to_radians());
+        self.target_zoom = MIN_ZOOM;
+    }
+    pub fn arctic(&mut self) {
+        self.target = Vec2::new(POLAR_CENTER.0.to_radians(), POLAR_CENTER.1.to_radians());
+        self.target_zoom = MIN_ZOOM;
+    }
     pub fn focus(&mut self, id: usize) {
         let city = &CITIES[id];
         self.target = Vec2::new(city.longitude.to_radians(), city.latitude.to_radians());
@@ -122,14 +141,43 @@ fn city_normal(id: usize) -> Vec3 {
 
 pub fn support(
     session: Res<Session>,
+    time: Res<Time>,
     surface: Single<&MeshMaterial3d<Earth>, With<Surface>>,
     mut materials: ResMut<Assets<Earth>>,
 ) {
-    if session.is_changed()
-        && let Some(mut material) = materials.get_mut(&surface.0)
-    {
-        material.regions =
-            std::array::from_fn(|i| city_normal(i).extend(session.support(i) as f32 / 100.));
+    let Some(material) = materials.get(&surface.0) else {
+        return;
+    };
+    let before = session.view == View::Before;
+    let target = session
+        .game
+        .as_ref()
+        .filter(|_| !before)
+        .map_or(0., |game| game.climate());
+    let current = material.climate.x;
+    let diff = target - current;
+    if !session.is_changed() && diff == 0. && current >= EMBER_START {
+        return;
+    }
+    let level = if diff.abs() < SETTLED || session.game.is_none() {
+        target
+    } else {
+        current + diff * (1. - (-CLIMATE_SPEED * time.delta_secs()).exp())
+    };
+    let phase = (time.elapsed_secs() % EMBER_PERIOD) * TAU / EMBER_PERIOD;
+    let Some(mut material) = materials.get_mut(&surface.0) else {
+        return;
+    };
+    material.climate = Vec4::new(level, phase, 0., 0.);
+    if session.is_changed() {
+        material.regions = std::array::from_fn(|i| {
+            let strength = if before {
+                0.
+            } else {
+                session.support(i) as f32 / 100.
+            };
+            city_normal(i).extend(strength)
+        });
     }
 }
 
@@ -145,6 +193,8 @@ pub fn setup(
     let material = materials.add(Earth {
         regions: [Vec4::ZERO; COUNT],
         atlas: assets.load("globe.webp"),
+        habitat: assets.load("habitat.webp"),
+        climate: Vec4::ZERO,
     });
     commands.spawn((
         Camera3d::default(),
@@ -204,6 +254,9 @@ pub fn routes(
     orbit: Res<Orbit>,
     session: Res<Session>,
 ) {
+    if session.view != View::Network {
+        return;
+    }
     for (i, (a, b)) in ROUTES.iter().copied().enumerate() {
         let active = session.support(a) >= SPREAD || session.support(b) >= SPREAD;
         if !active && a != session.city && b != session.city {

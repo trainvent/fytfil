@@ -1,6 +1,10 @@
-use crate::{Intent, Overlay, Session, campaign::*, de, globe::Orbit};
+use crate::{Intent, Overlay, Session, View, campaign::*, de, globe::Orbit};
 use bevy::prelude::*;
 
+const AMBER: Color = Color::srgb_u8(255, 166, 90);
+const STORY_WIDTH: f32 = 920.;
+const STORY_HEIGHT: f32 = 108.;
+const STORY_COMPACT_HEIGHT: f32 = 180.;
 const LIME: Color = Color::srgb_u8(182, 250, 80);
 const INK: Color = Color::srgb_u8(8, 21, 34);
 const PANEL: Color = Color::srgba_u8(9, 27, 45, 245);
@@ -206,7 +210,8 @@ impl Frame<'_, '_, '_> {
             ROUND,
         );
         self.text(title, headline, title_size, Color::WHITE, true);
-        self.text(title, caption, 16., MUTED, false);
+        let caption_color = session.game.as_ref().map_or(MUTED, climate_color);
+        self.text(title, caption, 16., caption_color, false);
         if let Some(game) = &session.game {
             let progress = (game.total() as f32 / (COUNT as f32 * GOAL as f32)).min(1.);
             self.panel(
@@ -219,6 +224,12 @@ impl Frame<'_, '_, '_> {
         let right = w - MARGIN - KEY;
         self.button(area(right, MARGIN, KEY, KEY), "?", Intent::Help, false);
         if session.game.is_some() {
+            let planet_button = if compact {
+                area(mid + 88., 95., 85., KEY)
+            } else {
+                area(right - 205., MARGIN, 89., KEY)
+            };
+            self.button(planet_button, de::PLANET, Intent::Planet, false);
             let x = if compact { MARGIN } else { right - 106. };
             self.button(
                 area(x, MARGIN, if compact { KEY } else { 94. }, KEY),
@@ -337,9 +348,7 @@ impl Frame<'_, '_, '_> {
             );
             return;
         };
-        if game.outcome().is_some() {
-            self.button(bar, de::RESULT, Intent::Result, true);
-        } else if game.support[session.city] == 0 {
+        if game.support[session.city] == 0 {
             self.label(bar, de::origins(session.city), BODY, MUTED, false);
         } else {
             let gap = 8.;
@@ -375,21 +384,87 @@ impl Frame<'_, '_, '_> {
                 }
             }
         }
-        if game.outcome().is_none() {
-            let caption = de::news(game, compact);
-            let info_area = if compact {
-                area(self.screen.x / 2. - 220., y - 43., 440., 35.)
-            } else {
-                area(self.screen.x - MARGIN - 225., y - 84., 225., 70.)
-            };
-            let info = self.panel(info_area, PANEL, BORDER, ROUND);
-            self.text(info, caption, BODY, LIME, false);
+        let caption = de::news(game, compact);
+        let info_area = if compact {
+            area(self.screen.x / 2. - 220., y - 43., 440., 35.)
+        } else {
+            area(self.screen.x - MARGIN - 225., y - 84., 225., 70.)
+        };
+        let info = self.panel(info_area, PANEL, BORDER, ROUND);
+        let color = if game.turning_point() && game.event().is_none() {
+            climate_color(game)
+        } else {
+            LIME
+        };
+        self.text(info, caption, BODY, color, false);
+    }
+
+    fn planet(&mut self, game: &Campaign, before: bool) {
+        let compact = self.compact();
+        let mid = self.screen.x / 2.;
+        let width = (self.screen.x - MARGIN * 2.).min(STORY_WIDTH);
+        let x = mid - width / 2.;
+        let height = if compact {
+            STORY_COMPACT_HEIGHT
+        } else {
+            STORY_HEIGHT
+        };
+        let y = self.screen.y - height - MARGIN;
+        let (title, caption, story) = if before {
+            (de::ORIGINAL.into(), de::TODAY.into(), de::ORIGINAL_STORY)
+        } else {
+            de::planet(game)
+        };
+        let accent = if before { MUTED } else { climate_color(game) };
+        let title_width = width.min(560.);
+        let header = self.panel(
+            area(mid - title_width / 2., 10., title_width, 72.),
+            PANEL,
+            BORDER,
+            ROUND,
+        );
+        self.text(header, title, HEADING, accent, true);
+        self.text(header, caption, BODY, Color::WHITE, false);
+        self.panel(area(x, y, width, height), PANEL, BORDER, ROUND);
+        let controls = if compact { width - MARGIN } else { 444. };
+        let lines = if compact {
+            area(x + MARGIN, y, width - 2. * MARGIN, 100.)
+        } else {
+            area(x + MARGIN, y, width - controls - 2. * MARGIN, height)
+        };
+        self.label(lines, story, BODY, Color::WHITE, false);
+        let bx = x + width - controls - MARGIN / 2.;
+        let by = if compact {
+            y + height - KEY - MARGIN
+        } else {
+            y + (height - KEY) / 2.
+        };
+        let toggle = if before { de::AFTER } else { de::BEFORE };
+        let exit = if game.outcome().is_some() {
+            (de::AGAIN, Intent::Reset)
+        } else {
+            (de::BACK, Intent::Network)
+        };
+        let buttons = [
+            (de::SAHARA, Intent::Sahara),
+            (de::ARCTIC, Intent::Arctic),
+            (toggle, Intent::Compare),
+            exit,
+        ];
+        let step = controls / buttons.len() as f32;
+        for (i, (label, intent)) in buttons.into_iter().enumerate() {
+            self.button(
+                area(bx + i as f32 * step, by, step - 6., KEY),
+                label,
+                intent,
+                intent == exit.1,
+            );
         }
     }
 
-    fn modal(&mut self, session: &Session, overlay: Overlay) {
+    fn modal(&mut self, overlay: Overlay) {
         let width = (self.screen.x - 40.).min(580.);
-        let height = if overlay == Overlay::Help { 396. } else { 240. };
+        let height = if overlay == Overlay::Help { 450. } else { 240. };
         let x = (self.screen.x - width) / 2.;
         let y = (self.screen.y - height) / 2.;
         self.panel(
@@ -399,7 +474,7 @@ impl Frame<'_, '_, '_> {
             0.,
         );
         self.panel(area(x, y, width, height), PANEL, BORDER, ROUND);
-        let (title, details, confirm) = de::dialog(session, overlay);
+        let (title, details, confirm) = de::dialog(overlay);
         self.label(area(x, y + 18., width, 44.), title, 34., LIME, true);
         self.label(
             area(x + 26., y + 65., width - 52., height - 150.),
@@ -430,6 +505,14 @@ impl Frame<'_, '_, '_> {
                 true,
             );
         }
+    }
+}
+
+fn climate_color(game: &Campaign) -> Color {
+    match game.landscape() {
+        Landscape::Fires | Landscape::Drought => AMBER,
+        Landscape::Balance => MUTED,
+        Landscape::Bloom | Landscape::Recovery => LIME,
     }
 }
 
@@ -464,12 +547,18 @@ pub fn paint(
         scale,
         z: 1,
     };
+    if session.view != View::Network
+        && let Some(game) = &session.game
+    {
+        ui.planet(game, session.view == View::Before);
+        return;
+    }
     for id in 0..COUNT {
         ui.marker(&session, id)
     }
     ui.z = 10;
     if let Some(overlay) = session.overlay {
-        ui.modal(&session, overlay);
+        ui.modal(overlay);
         return;
     }
     if !ui.compact()
