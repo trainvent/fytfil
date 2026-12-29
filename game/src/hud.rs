@@ -28,6 +28,13 @@ const DOCK_HEIGHT: f32 = 100.;
 const PORTRAIT_DOCK_HEIGHT: f32 = 166.;
 const TAG_HEIGHT: f32 = 28.;
 const PORTRAIT_WIDTH: f32 = 540.;
+const PROJECT_WIDTH: f32 = 824.;
+const PROJECT_HEIGHT: f32 = 195.;
+const PROJECT_PHONE_HEIGHT: f32 = 152.;
+const PROJECT_GAP: f32 = 12.;
+const PROJECT_HEADER: f32 = 98.;
+const PROJECT_FOOTER: f32 = 80.;
+const SKY: Color = Color::srgb_u8(115, 214, 255);
 
 #[derive(Resource)]
 pub struct Fonts {
@@ -352,7 +359,10 @@ impl Frame<'_, '_, '_> {
             self.label(bar, de::origins(session.city), BODY, MUTED, false);
         } else {
             let gap = 8.;
-            let w = (free - 2. * gap) / 3.;
+            let slots = ACTIONS.len() as f32 + 1.;
+            let w = (free + gap) / slots - gap;
+            let action_font_size = if compact { 18. } else { 23. };
+            let detail_size = if compact { 14. } else { 16. };
             for (i, action) in ACTIONS.into_iter().enumerate() {
                 let r = area(start + i as f32 * (w + gap), top, w, 72.);
                 let enabled = game.allowed(session.city, action);
@@ -368,7 +378,7 @@ impl Frame<'_, '_, '_> {
                 self.text(
                     e,
                     action.label().to_uppercase(),
-                    if compact { 20. } else { 23. },
+                    action_font_size,
                     if !enabled {
                         DISABLED
                     } else if bonus {
@@ -378,11 +388,22 @@ impl Frame<'_, '_, '_> {
                     },
                     true,
                 );
-                self.text(e, desc, 16., if enabled { MUTED } else { DISABLED }, false);
+                self.text(
+                    e,
+                    desc,
+                    detail_size,
+                    if enabled { MUTED } else { DISABLED },
+                    false,
+                );
                 if enabled {
                     self.bind(e, r, Intent::Act(action), BUTTON)
                 }
             }
+            let r = area(start + free - w, top, w, 72.);
+            let projects = self.panel(r, BUTTON, SKY, ROUND);
+            self.text(projects, de::INITIATIVES_LABEL, action_font_size, SKY, true);
+            self.text(projects, de::INITIATIVES_HINT, detail_size, MUTED, false);
+            self.bind(projects, r, Intent::Initiatives, BUTTON);
         }
         let caption = de::news(game, compact);
         let info_area = if compact {
@@ -432,6 +453,11 @@ impl Frame<'_, '_, '_> {
         } else {
             area(x + MARGIN, y, width - controls - 2. * MARGIN, height)
         };
+        let story = if before {
+            story.into()
+        } else {
+            de::story_with_trees(game, story)
+        };
         self.label(lines, story, BODY, Color::WHITE, false);
         let bx = x + width - controls - MARGIN / 2.;
         let by = if compact {
@@ -462,9 +488,63 @@ impl Frame<'_, '_, '_> {
         }
     }
 
-    fn modal(&mut self, overlay: Overlay) {
-        let width = (self.screen.x - 40.).min(580.);
-        let height = if overlay == Overlay::Help { 450. } else { 240. };
+    fn projects(&mut self, game: &Campaign, city: usize, bounds: Rect) {
+        let compact = self.compact();
+        let columns = if compact { 1 } else { 2 };
+        let width =
+            (bounds.width() - MARGIN * 2. - (columns - 1) as f32 * PROJECT_GAP) / columns as f32;
+        let height = if compact {
+            PROJECT_PHONE_HEIGHT
+        } else {
+            PROJECT_HEIGHT
+        };
+        for (i, project) in INITIATIVES.into_iter().enumerate() {
+            let x = bounds.min.x + MARGIN + (i % columns) as f32 * (width + PROJECT_GAP);
+            let y = bounds.min.y + PROJECT_HEADER + (i / columns) as f32 * (height + PROJECT_GAP);
+            let (title, effect, button) = de::initiative_card(game, city, project);
+            let enabled = game.can_organize(city, project);
+            let accent = match project {
+                Initiative::March | Initiative::Rally => AMBER,
+                Initiative::Congress => SKY,
+                Initiative::Forest => LIME,
+            };
+            let padding = PROJECT_GAP;
+            let left = x + padding;
+            let inner = width - padding * 2.;
+            let line = if compact { 36. } else { 52. };
+            self.panel(area(x, y, width, height), INK, BORDER, ROUND);
+            self.label(area(left, y + 4., inner, line), title, 25., accent, true);
+            self.label(
+                area(left, y + line, inner, height - line - KEY - padding),
+                effect,
+                BODY,
+                MUTED,
+                false,
+            );
+            let r = area(left, y + height - KEY - padding, inner, KEY);
+            if enabled {
+                self.button(r, &button, Intent::Organize(project), false);
+            } else {
+                self.label(r, button, 20., DISABLED, true);
+            }
+        }
+    }
+
+    fn modal(&mut self, session: &Session, overlay: Overlay) {
+        let initiatives = overlay == Overlay::Initiatives;
+        let width = (self.screen.x - 40.).min(if initiatives { PROJECT_WIDTH } else { 580. });
+        let height = match overlay {
+            Overlay::Help => 490.,
+            Overlay::Restart => 240.,
+            Overlay::Initiatives => {
+                let (rows, h) = if self.compact() {
+                    (4., PROJECT_PHONE_HEIGHT)
+                } else {
+                    (2., PROJECT_HEIGHT)
+                };
+                PROJECT_HEADER + rows * (h + PROJECT_GAP) - PROJECT_GAP + PROJECT_FOOTER
+            }
+        };
         let x = (self.screen.x - width) / 2.;
         let y = (self.screen.y - height) / 2.;
         self.panel(
@@ -474,15 +554,20 @@ impl Frame<'_, '_, '_> {
             0.,
         );
         self.panel(area(x, y, width, height), PANEL, BORDER, ROUND);
-        let (title, details, confirm) = de::dialog(overlay);
+        let (title, details, confirm) = de::dialog(session, overlay);
         self.label(area(x, y + 18., width, 44.), title, 34., LIME, true);
-        self.label(
-            area(x + 26., y + 65., width - 52., height - 150.),
-            details,
-            BODY,
-            Color::WHITE,
-            false,
-        );
+        if initiatives && let Some(game) = &session.game {
+            self.label(area(x, y + 58., width, 28.), details, BODY, MUTED, false);
+            self.projects(game, session.city, area(x, y, width, height));
+        } else {
+            self.label(
+                area(x + 26., y + 65., width - 52., height - 150.),
+                details,
+                BODY,
+                Color::WHITE,
+                false,
+            );
+        }
         let bottom = y + height - 70.;
         if let Some(label) = confirm {
             self.button(
@@ -502,7 +587,7 @@ impl Frame<'_, '_, '_> {
                 area(x + 20., bottom, width - 40., KEY),
                 de::CLOSE,
                 Intent::Close,
-                true,
+                !initiatives,
             );
         }
     }
@@ -558,7 +643,7 @@ pub fn paint(
     }
     ui.z = 10;
     if let Some(overlay) = session.overlay {
-        ui.modal(overlay);
+        ui.modal(&session, overlay);
         return;
     }
     if !ui.compact()

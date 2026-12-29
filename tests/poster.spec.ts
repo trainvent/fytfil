@@ -4,6 +4,11 @@ test("the poster fills the viewport and launches the original game", async ({
   page,
 }) => {
   await page.goto("/");
+  await expect(page).toHaveTitle("Fytfil – Mach die Welt grün");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Mach die Welt grün.",
+  );
+  await expect(page.getByText(/für Veganismus zu gewinnen/)).toBeVisible();
   const launch = page.getByRole("link", { name: "Prototyp spielen" });
   await expect(launch).toBeVisible();
   await page.evaluate(() => document.fonts.ready);

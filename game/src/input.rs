@@ -1,6 +1,6 @@
 use crate::{
     Intent, Overlay, Session, View,
-    campaign::{ACTIONS, COUNT},
+    campaign::{ACTIONS, COUNT, INITIATIVES},
     globe::Orbit,
     hud::{Control, Marker},
 };
@@ -25,9 +25,20 @@ pub struct Pointer {
 
 fn shortcut(keys: &ButtonInput<KeyCode>, session: &Session) -> Option<Intent> {
     use Intent::*;
+    let number = [
+        KeyCode::Digit1,
+        KeyCode::Digit2,
+        KeyCode::Digit3,
+        KeyCode::Digit4,
+    ]
+    .into_iter()
+    .position(|key| keys.just_pressed(key));
     if session.overlay.is_some() {
         if keys.just_pressed(KeyCode::Escape) {
             return Some(Close);
+        }
+        if session.overlay == Some(Overlay::Initiatives) {
+            return number.map(|i| Organize(INITIATIVES[i]));
         }
         if keys.just_pressed(KeyCode::Enter) {
             return Some(if session.overlay == Some(Overlay::Help) {
@@ -71,10 +82,10 @@ fn shortcut(keys: &ButtonInput<KeyCode>, session: &Session) -> Option<Intent> {
     if keys.just_pressed(KeyCode::KeyR) {
         return Some(Restart);
     }
-    [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3]
-        .into_iter()
-        .position(|key| keys.just_pressed(key))
-        .map(|i| Act(ACTIONS[i]))
+    if keys.just_pressed(KeyCode::KeyI) {
+        return Some(Initiatives);
+    }
+    number.map(|i| ACTIONS.get(i).copied().map_or(Initiatives, Act))
 }
 
 pub fn read(

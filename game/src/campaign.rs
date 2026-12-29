@@ -18,6 +18,31 @@ const MAX: u8 = 100;
 pub const COUNT: usize = 10;
 pub const BERLIN: usize = 4;
 pub const ACTIONS: [Action; 3] = [Festival, Kitchen, Tour];
+pub const INITIATIVES: [Initiative; 4] = [
+    Initiative::March,
+    Initiative::Rally,
+    Initiative::Congress,
+    Initiative::Forest,
+];
+pub const MARCH_LOCAL: u8 = 12;
+pub const MARCH_NEIGHBOR: u8 = 2;
+pub const RALLY_MIN: usize = 4;
+pub const RALLY_GAIN: u8 = 4;
+pub const CONGRESS_LOCAL: u8 = 8;
+pub const CONGRESS_DURATION: u8 = 3;
+pub const CONGRESS_NEIGHBOR: u8 = 2;
+pub const FOREST_GAIN: u8 = 2;
+pub const TREES_PER_MONTH: u32 = 1000;
+const FOREST_RECOVERY: f32 = 0.012;
+const FOREST_LIMIT: f32 = 0.18;
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum Initiative {
+    March,
+    Rally,
+    Congress,
+    Forest,
+}
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum Action {
@@ -124,6 +149,11 @@ pub struct Campaign {
     pub support: [u8; COUNT],
     pub kitchens: [u8; COUNT],
     pub gains: [u8; COUNT],
+    pub marches: [bool; COUNT],
+    pub rally_held: bool,
+    pub congresses: [u8; COUNT],
+    pub forests: [Option<u8>; COUNT],
+    pub last_initiative: Option<Initiative>,
 }
 
 #[derive(Copy, Clone, PartialEq, Debug)]
@@ -171,6 +201,11 @@ impl Campaign {
             support,
             kitchens: [0; COUNT],
             gains: [0; COUNT],
+            marches: [false; COUNT],
+            rally_held: false,
+            congresses: [0; COUNT],
+            forests: [None; COUNT],
+            last_initiative: None,
         }
     }
 
@@ -193,11 +228,30 @@ impl Campaign {
             .clamp(-PROJECTION_LIMIT, PROJECTION_LIMIT)
     }
 
+    pub fn forest_months(&self, id: usize, month: u8) -> u8 {
+        self.forests[id].map_or(0, |start| month.saturating_sub(start))
+    }
+
+    fn planting_months(&self, month: u8) -> u32 {
+        (0..COUNT)
+            .map(|i| u32::from(self.forest_months(i, month)))
+            .sum()
+    }
+
+    pub fn trees(&self) -> u32 {
+        self.planting_months(self.month) * TREES_PER_MONTH
+    }
+
+    fn ongoing_climate(&self, month: u8, total: u16) -> f32 {
+        let recovery = self.planting_months(month) as f32 * FOREST_RECOVERY;
+        (Self::score(month, total) + recovery.min(FOREST_LIMIT)).min(PROJECTION_LIMIT)
+    }
+
     pub fn climate(&self) -> f32 {
         match self.outcome() {
             Some(Outcome::Won) => 1.,
             Some(Outcome::Lost) => -1.,
-            None => Self::score(self.month, self.total()),
+            None => self.ongoing_climate(self.month, self.total()),
         }
     }
 
@@ -207,7 +261,7 @@ impl Campaign {
 
     pub fn turning_point(&self) -> bool {
         let gain: u16 = self.gains.iter().map(|&v| u16::from(v)).sum();
-        let previous = Self::score(self.month.saturating_sub(1), self.total() - gain);
+        let previous = self.ongoing_climate(self.month.saturating_sub(1), self.total() - gain);
         self.landscape() != Landscape::from_score(previous)
     }
 
@@ -251,11 +305,64 @@ impl Campaign {
             }
     }
 
+    pub fn reached(&self) -> usize {
+        self.support.iter().filter(|&&v| v > 0).count()
+    }
+
+    pub fn can_organize(&self, id: usize, initiative: Initiative) -> bool {
+        let can_grow = || neighbors(id).any(|j| self.support[j] < MAX);
+        self.outcome().is_none()
+            && self.support[id] > 0
+            && match initiative {
+                Initiative::March => !self.marches[id] && (self.support[id] < MAX || can_grow()),
+                Initiative::Rally => {
+                    !self.rally_held
+                        && self.reached() >= RALLY_MIN
+                        && self.support.iter().any(|&v| v > 0 && v < MAX)
+                }
+                Initiative::Congress => self.congresses[id] == 0 && can_grow(),
+                Initiative::Forest => self.forests[id].is_none(),
+            }
+    }
+
+    pub fn organize(&mut self, id: usize, initiative: Initiative) -> bool {
+        if !self.can_organize(id, initiative) {
+            return false;
+        }
+        let before = self.support;
+        match initiative {
+            Initiative::March => {
+                self.marches[id] = true;
+                self.support[id] += MARCH_LOCAL;
+                for j in neighbors(id) {
+                    self.support[j] += MARCH_NEIGHBOR;
+                }
+            }
+            Initiative::Rally => {
+                self.rally_held = true;
+                for value in &mut self.support {
+                    if *value > 0 {
+                        *value += RALLY_GAIN;
+                    }
+                }
+            }
+            Initiative::Congress => {
+                self.support[id] += CONGRESS_LOCAL;
+                self.congresses[id] = CONGRESS_DURATION;
+            }
+            Initiative::Forest => self.forests[id] = Some(self.month),
+        }
+        self.last_initiative = Some(initiative);
+        self.settle(before);
+        true
+    }
+
     pub fn act(&mut self, id: usize, action: Action) {
         if !self.allowed(id, action) {
             return;
         }
         let before = self.support;
+        self.last_initiative = None;
         let strength = self.power(id, action);
         match action {
             Festival => self.support[id] += strength,
@@ -266,12 +373,25 @@ impl Campaign {
                 }
             }
         }
+        self.settle(before);
+    }
+
+    fn settle(&mut self, before: [u8; COUNT]) {
         // Every city spreads from the same snapshot. A newly reached city can only relay next month.
         let network = self.support;
         for i in 0..COUNT {
-            let incoming = neighbors(i).filter(|&j| network[j] >= SPREAD).count() as u8;
-            self.support[i] = (network[i] + self.kitchens[i] + incoming).min(MAX);
+            let incoming: u8 = neighbors(i)
+                .map(|j| {
+                    u8::from(network[j] >= SPREAD)
+                        + u8::from(self.congresses[j] > 0) * CONGRESS_NEIGHBOR
+                })
+                .sum();
+            let kitchen = self.kitchens[i] + u8::from(self.forests[i].is_some()) * FOREST_GAIN;
+            self.support[i] = (network[i] + kitchen + incoming).min(MAX);
             self.gains[i] = self.support[i] - before[i];
+        }
+        for remaining in &mut self.congresses {
+            *remaining = remaining.saturating_sub(1);
         }
         self.month += 1;
     }
@@ -280,6 +400,71 @@ impl Campaign {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use Initiative::*;
+
+    #[test]
+    fn march_reaches_neighbors_and_unlocks_one_global_rally() {
+        let mut game = Campaign::new(BERLIN);
+        assert!(!game.organize(BERLIN, Rally));
+        assert!(!game.organize(0, March));
+        assert_eq!(game.month, 0);
+        assert!(game.organize(BERLIN, March));
+        assert_eq!(game.support, [0, 2, 0, 0, 17, 2, 0, 2, 2, 0]);
+        assert!(!game.organize(BERLIN, March));
+        assert!(game.can_organize(1, March));
+        assert!(game.organize(1, Rally));
+        assert_eq!(game.support, [0, 7, 0, 0, 21, 7, 0, 7, 7, 0]);
+        assert!(!game.organize(BERLIN, Rally));
+        assert_eq!(game.month, 2);
+    }
+
+    #[test]
+    fn congress_lasts_three_months_including_the_opening_month() {
+        let mut game = Campaign::new(BERLIN);
+        assert!(game.organize(BERLIN, Congress));
+        assert_eq!(game.support[BERLIN], 13);
+        assert_eq!(game.support[1], 2);
+        assert!(!game.organize(BERLIN, Congress));
+        game.organize(BERLIN, Forest);
+        game.act(BERLIN, Kitchen);
+        assert_eq!(game.support[1], 6);
+        assert_eq!(game.month, 3);
+        assert!(game.can_organize(BERLIN, Congress));
+        game.act(BERLIN, Festival);
+        assert_eq!(game.gains[1], 1);
+    }
+
+    #[test]
+    fn forest_chapters_plant_independently_and_recover_land() {
+        let mut game = Campaign::new(BERLIN);
+        assert!(game.organize(BERLIN, Forest));
+        assert_eq!(game.trees(), TREES_PER_MONTH);
+        assert_eq!(game.support[BERLIN], 7);
+        assert!(game.climate() > Campaign::score(game.month, game.total()));
+        assert!(!game.organize(BERLIN, Forest));
+        assert!(!game.organize(1, Forest));
+        game.act(BERLIN, Festival);
+        assert!(game.organize(1, Forest));
+        assert_eq!(game.month, 3);
+        assert_eq!(game.trees(), 4 * TREES_PER_MONTH);
+        assert_eq!(game.gains[1], FOREST_GAIN + 1);
+        assert_eq!(game.gains[BERLIN], FOREST_GAIN);
+    }
+
+    #[test]
+    fn initiatives_respect_the_cap_and_end_the_campaign() {
+        let mut game = Campaign::new(BERLIN);
+        game.support = [99, 99, 99, 99, 99, 99, 0, 0, 0, 0];
+        assert!(game.organize(BERLIN, Rally));
+        assert_eq!(game.support, [100, 100, 100, 100, 100, 100, 2, 2, 1, 0]);
+        assert_eq!(game.outcome(), Some(Outcome::Won));
+        let final_state = game.clone();
+        for project in INITIATIVES {
+            assert!(!game.organize(BERLIN, project));
+        }
+        assert_eq!(game, final_state);
+    }
+
     #[test]
     fn drought_can_be_reversed_and_invalid_actions_do_not_change_it() {
         let mut game = Campaign::new(BERLIN);

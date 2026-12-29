@@ -23,7 +23,7 @@ import styles from "./poster.module.css";
 const copy = {
   category: "Rundenbasierte Strategie",
   title: "Mach die Welt",
-  emphasis: "vegan.",
+  emphasis: "grün.",
   pitch: `Deine Bewegung beginnt in einer Stadt. Schaffst du es, in ${rules.months} Monaten ${rules.target} % der Welt für Veganismus zu gewinnen?`,
   play: "Prototyp spielen",
   guide: "So spielst du",

@@ -157,7 +157,7 @@
 .pitch {
   position: relative;
   width: 42vw;
-  padding-block: 5dvh;
+  padding-block: 3dvh;
   container-type: inline-size;
 }
 .category,
@@ -192,6 +192,7 @@
 }
 .pitch h1 em {
   display: block;
+  padding-top: 0.15em;
   font-size: 2.2em;
   line-height: 0.83;
   margin-left: -0.03em;
@@ -351,7 +352,7 @@
   }
   .pitch {
     width: 75dvh;
-    padding-block: 3dvh;
+    padding-block: 1.5dvh;
   }
   .play,
   .guide {
@@ -413,7 +414,7 @@
   .pitch {
     width: min(88vw, 58dvh);
     align-self: end;
-    padding-block: 25dvh 4.5dvh;
+    padding-block: 22dvh 4.5dvh;
   }
   .pitch h1 {
     font-size: min(16.5cqw, 8.4dvh);
@@ -457,7 +458,7 @@
     padding-left: 0.9em;
   }
   .pitch {
-    padding-block: 21dvh 4dvh;
+    padding-block: 18dvh 4dvh;
   }
   .pitch h1 {
     font-size: min(16.5cqw, 7.8dvh);
@@ -472,7 +473,7 @@
   }
   .pitch {
     width: min(44vw, 74dvh);
-    padding-block: 1.75dvh;
+    padding-block: 0;
   }
   .category,
   .facts {

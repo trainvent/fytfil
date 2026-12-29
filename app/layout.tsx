@@ -5,7 +5,7 @@ import "@fontsource-variable/inter";
 import "./globals.css";
 
 const siteUrl = "https://fytfil.com";
-const title = "Fytfil – Mach die Welt vegan";
+const title = "Fytfil – Mach die Welt grün";
 const description =
   "Starte deine vegane Kampagne in einer von zehn Städten. Probiere den Prototyp des rundenbasierten Strategiespiels direkt im Browser aus.";
 

@@ -8,7 +8,7 @@ use bevy::{
     prelude::*,
     winit::{UpdateMode, WinitSettings},
 };
-use campaign::{Action, BERLIN, COUNT, Campaign};
+use campaign::{Action, BERLIN, COUNT, Campaign, Initiative};
 use globe::Orbit;
 use std::time::Duration;
 
@@ -67,6 +67,7 @@ fn main() {
 enum Overlay {
     Help,
     Restart,
+    Initiatives,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -102,6 +103,8 @@ enum Intent {
     Next,
     Start,
     Act(Action),
+    Initiatives,
+    Organize(Initiative),
     Help,
     Restart,
     Reset,
@@ -126,6 +129,11 @@ impl Session {
         match command {
             Close => self.overlay = None,
             Help => self.overlay = Some(Overlay::Help),
+            Initiatives => {
+                if self.support(self.city) > 0 && self.view == View::Network {
+                    self.overlay = Some(Overlay::Initiatives);
+                }
+            }
             Restart => self.overlay = Some(Overlay::Restart),
             Planet => {
                 self.view = View::Planet;
@@ -155,9 +163,13 @@ impl Session {
             Act(action) => {
                 if let Some(game) = &mut self.game {
                     game.act(self.city, action);
-                    if game.outcome().is_some() {
-                        self.apply(Planet, orbit);
-                    }
+                }
+            }
+            Organize(project) => {
+                if let Some(game) = &mut self.game
+                    && game.organize(self.city, project)
+                {
+                    self.overlay = None;
                 }
             }
             Select(i) => {
@@ -170,12 +182,36 @@ impl Session {
             ZoomOut => orbit.zoom(-1.),
             Center => orbit.focus(self.city),
         }
+        if matches!(command, Act(_) | Organize(_))
+            && self.game.as_ref().and_then(Campaign::outcome).is_some()
+        {
+            self.apply(Planet, orbit);
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_valid_project_uses_a_month_and_closes_the_menu() {
+        let mut session = Session::default();
+        let mut orbit = Orbit::default();
+        session.apply(Intent::Start, &mut orbit);
+        session.apply(Intent::Initiatives, &mut orbit);
+        session.apply(Intent::Organize(Initiative::Rally), &mut orbit);
+        assert!(session.overlay == Some(Overlay::Initiatives));
+        assert_eq!(session.game.as_ref().unwrap().month, 0);
+        session.apply(Intent::Close, &mut orbit);
+        session.apply(Intent::Initiatives, &mut orbit);
+        session.apply(Intent::Organize(Initiative::Forest), &mut orbit);
+        assert!(session.overlay.is_none());
+        assert_eq!(session.game.as_ref().unwrap().month, 1);
+        session.apply(Intent::Reset, &mut orbit);
+        session.apply(Intent::Start, &mut orbit);
+        assert_eq!(session.game.as_ref().unwrap().trees(), 0);
+    }
 
     #[test]
     fn comparing_the_planet_does_not_spend_a_turn() {

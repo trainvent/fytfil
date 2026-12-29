@@ -14,6 +14,8 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 const SAHARA_CENTER: (f32, f32) = (23., 24.);
 const POLAR_CENTER: (f32, f32) = (-12., 82.);
 const CLIMATE_SPEED: f32 = 3.2;
+const NEW_FOREST: f32 = 0.53;
+const FOREST_GROWTH: f32 = 0.04;
 const SETTLED: f32 = 0.001;
 const EMBER_START: f32 = -0.48;
 const EMBER_PERIOD: f32 = 4.;
@@ -149,11 +151,8 @@ pub fn support(
         return;
     };
     let before = session.view == View::Before;
-    let target = session
-        .game
-        .as_ref()
-        .filter(|_| !before)
-        .map_or(0., |game| game.climate());
+    let visible_game = session.game.as_ref().filter(|_| !before);
+    let target = visible_game.map_or(0., |game| game.climate());
     let current = material.climate.x;
     let diff = target - current;
     if !session.is_changed() && diff == 0. && current >= EMBER_START {
@@ -171,11 +170,15 @@ pub fn support(
     material.climate = Vec4::new(level, phase, 0., 0.);
     if session.is_changed() {
         material.regions = std::array::from_fn(|i| {
-            let strength = if before {
-                0.
-            } else {
-                session.support(i) as f32 / 100.
-            };
+            let strength = visible_game.map_or(0., |game| {
+                let age = game.forest_months(i, game.month);
+                let forest = if age > 0 {
+                    NEW_FOREST + FOREST_GROWTH * age as f32
+                } else {
+                    0.
+                };
+                (game.support[i] as f32 / 100. + forest).min(1.)
+            });
             city_normal(i).extend(strength)
         });
     }
