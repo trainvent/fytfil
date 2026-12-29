@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Fytfil – Mach die Welt vegan</title>
+    <style>
+      :root {
+        background: #040c19;
+        color: #b6fa50;
+        font: 600 1rem system-ui;
+      }
+      body {
+        margin: 0;
+        width: 100vw;
+        height: 100dvh;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+        touch-action: none;
+        outline: none;
+      }
+      #status {
+        position: absolute;
+        inset: 44% 5% auto;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="game"
+      tabindex="0"
+      aria-label="Fytfil – Globus mit Tastatur- und Maussteuerung"
+    ></canvas>
+    <div id="status" role="status">Die Welt wird geladen …</div>
+    <script type="module">
+      import init from "./fytfil.js";
+      const status = document.getElementById("status");
+      try {
+        await init();
+        status.remove();
+      } catch (error) {
+        status.textContent =
+          "Die Welt konnte nicht geladen werden. Bitte prüfe, ob dein Browser WebGL 2 unterstützt.";
+        console.error(error);
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+[package]
+name = "fytfil"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+bevy = { version = "0.20.1", default-features = false, features = [
+  "default_app", "bevy_winit", "bevy_pbr", "bevy_ui_render", "bevy_ui", "bevy_text",
+  "bevy_gizmos_render", "keyboard", "mouse", "touch", "webp", "png", "webgl2",
+  "x11", "wayland", "multi_threaded"
+] }
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.web]
+inherits = "dev"
+opt-level = 1
+debug-assertions = false
+overflow-checks = false

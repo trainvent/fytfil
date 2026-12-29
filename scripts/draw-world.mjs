@@ -6,12 +6,15 @@ import { elevation, loadElevation } from "./elevation.mjs";
 
 await loadElevation();
 
-const width = 3420,
-  height = 1350;
+const globe = process.argv.includes("--globe");
 const scale = 9;
+const north = globe ? 90 : 87;
+const west = globe ? 180 : 190;
+const width = west * 2 * scale;
+const height = (globe ? 180 : 150) * scale;
 const project = geoEquirectangular()
   .scale((scale * 180) / Math.PI)
-  .translate([width / 2, 87 * scale]);
+  .translate([width / 2, north * scale]);
 const path = geoPath(project).digits(1);
 const continents = feature(atlas, atlas.objects.land);
 const borders = mesh(atlas, atlas.objects.countries, (a, b) => a !== b);
@@ -51,7 +54,7 @@ function noise(x, y, size) {
 }
 const clamp = (t) => Math.max(0, Math.min(1, t));
 const mix = (a, b, t) => a.map((n, i) => n + (b[i] - n) * clamp(t));
-const sea = [3, 93, 158],
+const sea = globe ? [8, 77, 146] : [3, 93, 158],
   bay = [0, 151, 192],
   reef = [57, 210, 210],
   foam = [236, 249, 245];
@@ -67,8 +70,8 @@ const pixels = Buffer.alloc(width * height * raw.channels);
 for (let y = 0; y < height; y++) {
   for (let x = 0; x < width; x++) {
     const id = y * width + x;
-    const lng = x / scale - 190,
-      lat = 87 - y / scale;
+    const lng = x / scale - west,
+      lat = north - y / scale;
     const detail =
       noise(x, y, 3) * 0.1 +
       noise(x, y, 7) * 0.14 +
@@ -104,7 +107,8 @@ for (let y = 0; y < height; y++) {
       light = Math.tanh(gradient / 670) * 65 * clamp(z / 500);
       land = mix(land, mountain, (z - 900) / 1200);
       land = mix(land, peak, (z - 2300) / 2200 + detail * 0.4);
-      if (lng > -70 && lng < -20 && lat > 59) land = mix(land, ice, 0.87);
+      if (globe && lat < -60) land = ice;
+      else if (lng > -70 && lng < -20 && lat > 59) land = mix(land, ice, 0.87);
       land = mix(land, [255, 246, 213], (211 - surf[id]) / 135);
       color = mix(color, land, mask[id] / 255);
     }
@@ -112,7 +116,7 @@ for (let y = 0; y < height; y++) {
     const relief =
       (mask[id] ? light + detail * 68 + (detail > 0.1 ? 10 : 0) : detail * 16) +
       grain;
-    const fade = clamp(Math.min(x, width - x, y, height - y) / 70);
+    const fade = globe ? 1 : clamp(Math.min(x, width - x, y, height - y) / 70);
     for (let i = 0; i < 3; i++)
       pixels[3 * id + i] = Math.round(
         Math.max(
@@ -133,7 +137,8 @@ for (let i = 0; i < 2000; i++) {
   if (
     mask[y * width + x] < 255 ||
     y < 235 ||
-    elevation(x / scale - 190, 87 - y / scale) > 1200 ||
+    (globe && north - y / scale < -60) ||
+    elevation(x / scale - west, north - y / scale) > 1200 ||
     random() > y / 400
   )
     continue;
@@ -154,13 +159,46 @@ for (let i = 0; i < 2000; i++) {
   }
   towns.push([x, y]);
 }
+const landmarks = `<g transform="translate(${west * scale} ${north * scale}) scale(${scale} ${-scale})">
+  <g stroke="#463326" stroke-width=".34" fill="#caa37e">
+    <path d="M94 40 Q97 42 100 39 T105 37 L110 40 113 39 116 41 120 40" fill="none" stroke-width="1.1"/>
+    <path d="M94 40 Q97 42 100 39 T105 37 L110 40 113 39 116 41 120 40" fill="none" stroke="#f4d2a4" stroke-width=".48"/>
+    ${[
+      [94, 40],
+      [100, 39],
+      [105, 37],
+      [110, 40],
+      [116, 41],
+      [120, 40],
+    ]
+      .map(
+        ([x, y]) =>
+          `<path transform="translate(${x} ${y})" d="M-1 0 H1 V1.6 L0 2.3 -1 1.6Z"/>`,
+      )
+      .join("")}
+  </g>
+  ${[
+    [29, 30],
+    [32, 29],
+    [34, 30],
+  ]
+    .map(
+      (
+        [x, y],
+        i,
+      ) => `<g transform="translate(${x} ${y}) scale(${1 - i * 0.17})">
+    <path fill="#9d6834" stroke="#52361d" stroke-width=".2" d="M-1.6 0 L0 2.6 1.6 0 0 -.5Z"/>
+    <path fill="#fff3bc" d="M-1.5 0 L0 2.5 0 -.4Z"/></g>`,
+    )
+    .join("")}
+</g>`;
 const lines = svg(`<clipPath id="land"><path d="${coast}"/></clipPath>
   <g clip-path="url(#land)">
     <g opacity=".77">${streets}</g>
     <path d="${highways}" fill="none" stroke="#40434a" stroke-width="1.25" opacity=".66"/>
     <path d="${path(borders)}" fill="none" stroke="#2c3b3e" stroke-width="1.8" opacity=".79"/>
-  </g><path d="${coast}" fill="none" stroke="#f8f6df" stroke-width="1.6"/>`);
+  </g><path d="${coast}" fill="none" stroke="#f8f6df" stroke-width="1.6"/>${globe ? landmarks : ""}`);
 await sharp(pixels, { raw })
   .composite([{ input: lines }])
   .webp({ quality: 90 })
-  .toFile("public/world.webp");
+  .toFile(globe ? "game/assets/globe.webp" : "public/world.webp");
