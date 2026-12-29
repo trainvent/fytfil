@@ -24,7 +24,7 @@ const copy = {
   category: "Rundenbasierte Strategie",
   title: "Mach die Welt",
   emphasis: "grün.",
-  pitch: `Deine Bewegung beginnt in einer Stadt. Schaffst du es, in ${rules.months} Monaten ${rules.target} % der Welt für Veganismus zu gewinnen?`,
+  pitch: `Deine Bewegung beginnt in einer Stadt. Schaffst du es, in ${rules.years} Jahren ${rules.target} % der Welt für Veganismus zu gewinnen?`,
   play: "Prototyp spielen",
   guide: "So spielst du",
   pause: "Animation anhalten",
@@ -38,26 +38,26 @@ const copy = {
 const facts = [
   { icon: UserRound, label: "Einzelspieler" },
   { icon: MapPin, label: `${cities.length} Städte` },
-  { icon: CalendarDays, label: `${rules.months} Runden` },
+  { icon: CalendarDays, label: `${rules.years} Jahreszüge` },
 ];
 const slides = [
   {
     title: "Wähle deine Startstadt",
     image: "/start-city.webp",
-    alt: "Weltkarte mit Berlin als Startstadt und vier direkten Verbindungen",
+    alt: "Globus mit Berlin als Startstadt und vier direkten Verbindungen",
     description: `In deiner ersten Stadt leben ${rules.initial} % der Menschen vegan. Die weißen Linien zeigen, welche Städte du von dort direkt erreichst.`,
   },
   {
     title: "Plane deine Kampagne",
     image: "/campaign.webp",
-    alt: "Die drei Aktionen Streetfood, vegane Mensa und Städtetour",
-    description: `Du hast jeden Monat eine Aktion. Streetfood wirkt sofort, eine vegane Mensa jeden Monat. Ab ${rules.tourMinimum} % kannst du mit einer Tour alle verbundenen Städte erreichen.`,
+    alt: "Streetfood, vegane Mensa, Städtetour und Initiativen",
+    description: `Jede Runde ist ein Jahr. Veranstalte ein Streetfood-Fest, eröffne eine Mensa oder gründe eine Initiative. Ab ${rules.tourMinimum} % kannst du auf Städtetour gehen.`,
   },
   {
     title: "Erreiche neue Kontinente",
     image: "/routes.webp",
     alt: "Grüne Routen zwischen den Städten der Bewegung",
-    description: `Ab ${rules.spread} % in einer Stadt wächst die Bewegung in ihren Nachbarstädten von allein. Du gewinnst, wenn nach spätestens ${rules.months} Monaten im Schnitt ${rules.target} % vegan leben.`,
+    description: `Ab ${rules.spread} % in einer Stadt wächst die Bewegung in ihren Nachbarstädten von allein. Du gewinnst, wenn nach spätestens ${rules.years} Jahren im Schnitt ${rules.target} % vegan leben.`,
   },
 ];
 const prototypeUrl = "/prototyp";

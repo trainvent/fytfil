@@ -1,11 +1,11 @@
 export const rules = {
   target: 60,
-  months: 18,
+  years: 30,
   initial: 5,
   spread: 20,
-  festival: 18,
-  canteen: 3,
-  tour: 6,
+  festival: 11,
+  canteen: 2,
+  tour: 3,
   tourMinimum: 10,
   maximum: 100,
 };
@@ -48,7 +48,7 @@ export const neighbors = cities.map((_, id) =>
 
 export type Action = "festival" | "canteen" | "tour";
 export type Game = {
-  monthsPlayed: number;
+  yearsPlayed: number;
   support: number[];
   gains: number[];
   canteens: boolean[];
@@ -56,7 +56,7 @@ export type Game = {
 
 export function startGame(id: number): Game {
   return {
-    monthsPlayed: 0,
+    yearsPlayed: 0,
     gains: cities.map(() => 0),
     support: cities.map((_, i) => (i === id ? rules.initial : 0)),
     canteens: cities.map(() => false),
@@ -69,7 +69,7 @@ export function globalShare(game: Game) {
 
 export function result(game: Game) {
   if (globalShare(game) >= rules.target) return "won";
-  if (game.monthsPlayed >= rules.months) return "lost";
+  if (game.yearsPlayed >= rules.years) return "lost";
   return "playing";
 }
 
@@ -97,16 +97,16 @@ export function play(game: Game, id: number, action: Action): Game {
 
   // Resolve every route against the same snapshot so a wave travels one hop per turn.
   const updated = support.map((value, i) => {
-    const incoming = neighbors[i].filter(
-      (j) => support[j] >= rules.spread,
-    ).length;
+    const incoming = Number(
+      neighbors[i].some((j) => support[j] >= rules.spread),
+    );
     return Math.min(
       rules.maximum,
       value + incoming + (canteens[i] ? rules.canteen : 0),
     );
   });
   return {
-    monthsPlayed: game.monthsPlayed + 1,
+    yearsPlayed: game.yearsPlayed + 1,
     canteens,
     support: updated,
     gains: updated.map((value, i) => value - game.support[i]),

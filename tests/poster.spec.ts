@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("the poster fills the viewport and launches the original game", async ({
+test("the poster fills the viewport and launches the Bevy globe", async ({
   page,
 }) => {
   await page.goto("/");
@@ -33,14 +33,45 @@ test("the poster fills the viewport and launches the original game", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: "Vollbild", exact: true }).click();
   await page.getByRole("button", { name: "Vollbild verlassen" }).click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const wasm = page.waitForResponse("**/fytfil_bg.wasm");
   await launch.click();
   await expect(page).toHaveURL(/\/prototyp$/);
+  expect((await wasm).ok()).toBe(true);
+  const game = page.frameLocator("iframe");
+  const canvas = game.locator("#game");
+  await expect(canvas).toBeVisible();
+  await expect(game.getByRole("status")).toHaveCount(0, { timeout: 15000 });
+  await expect(canvas).toBeFocused();
+  await expect(canvas).toHaveCSS("width", "1280px");
+  await expect(canvas).toHaveCSS("height", "800px");
+});
+
+test("without WebGL the flat map opens before downloading the game", async ({
+  page,
+}) => {
+  const wasm: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith(".wasm")) wasm.push(request.url());
+  });
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = new Proxy(original, {
+      apply(target, canvas, args) {
+        if (args[0] === "webgl2") return null;
+        return Reflect.apply(target, canvas, args);
+      },
+    });
+  });
+  await page.goto("/prototyp");
+  await expect(page).toHaveURL(/\/weltkarte$/);
+  expect(wasm).toEqual([]);
   await expect(
     page.getByRole("button", { name: "Kampagne starten" }),
   ).toBeVisible();
 });
 
-test("view the campaign guide and launch the prototype on mobile", async ({
+test("the mobile guide opens the flat map if the globe download fails", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
@@ -58,6 +89,7 @@ test("view the campaign guide and launch the prototype on mobile", async ({
   await page.keyboard.press("ArrowRight");
   await expect(dialog).toContainText("Erreiche neue Kontinente");
   await expect(dialog.getByRole("img")).toHaveJSProperty("complete", true);
+  await page.route("**/fytfil_bg.wasm", (route) => route.abort());
   await dialog.getByRole("link", { name: "Prototyp spielen" }).click();
   await expect(
     page.getByRole("button", { name: "Kampagne starten" }),

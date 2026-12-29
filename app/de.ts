@@ -2,10 +2,10 @@ import { cities, rules } from "./game";
 
 export const text = {
   startCity: "Wähle deine Startstadt",
-  missionStart: `In ${rules.months} Monaten sollen`,
+  missionStart: `In ${rules.years} Jahren sollen`,
   missionGoal: `${rules.target} % der Welt`,
   missionEnd: "vegan leben.",
-  month: "Monat",
+  year: "Jahr",
   vegan: "Vegan",
   goal: "Kampagnenziel",
   restart: "Neu starten",
@@ -24,7 +24,7 @@ export const text = {
   opened: "Geöffnet",
   campaign: "Kampagne",
   close: "Schließen",
-  after: (months: number) => `Nach ${months} Monaten`,
+  after: (years: number) => `Nach ${years} Jahren`,
   won: "Ziel erreicht!",
   lost: "Zeit abgelaufen",
   worldwide: "Weltweit leben",

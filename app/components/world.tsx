@@ -272,7 +272,7 @@ export function World({ selected, select, game }: WorldProps) {
                 {!!game?.gains[id] && (
                   <span
                     className="gain"
-                    key={game.monthsPlayed}
+                    key={game.yearsPlayed}
                     aria-hidden="true"
                   >
                     +{game.gains[id]}

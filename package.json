@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "game:web": "./game/build-web.sh && mkdir -p public/spiel && cp -R game/target/site/. public/spiel/",
+    "predev": "npm run game:web",
+    "prebuild": "npm run game:web",
     "dev": "next dev",
     "build": "next build",
     "start": "sirv out --port 3000",

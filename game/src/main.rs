@@ -195,19 +195,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_a_valid_project_uses_a_month_and_closes_the_menu() {
+    fn only_a_valid_project_uses_a_year_and_closes_the_menu() {
         let mut session = Session::default();
         let mut orbit = Orbit::default();
         session.apply(Intent::Start, &mut orbit);
         session.apply(Intent::Initiatives, &mut orbit);
         session.apply(Intent::Organize(Initiative::Rally), &mut orbit);
         assert!(session.overlay == Some(Overlay::Initiatives));
-        assert_eq!(session.game.as_ref().unwrap().month, 0);
+        assert_eq!(session.game.as_ref().unwrap().year, 0);
         session.apply(Intent::Close, &mut orbit);
         session.apply(Intent::Initiatives, &mut orbit);
         session.apply(Intent::Organize(Initiative::Forest), &mut orbit);
         assert!(session.overlay.is_none());
-        assert_eq!(session.game.as_ref().unwrap().month, 1);
+        assert_eq!(session.game.as_ref().unwrap().year, 1);
         session.apply(Intent::Reset, &mut orbit);
         session.apply(Intent::Start, &mut orbit);
         assert_eq!(session.game.as_ref().unwrap().trees(), 0);
@@ -246,8 +246,8 @@ mod tests {
             session.apply(cmd, &mut orbit);
         }
         assert_eq!(session.city, COUNT - 1);
-        assert_eq!(session.game.as_ref().unwrap().month, 1);
-        assert!(session.support(0) >= campaign::SPREAD);
+        assert_eq!(session.game.as_ref().unwrap().year, 1);
+        assert_eq!(session.support(0), 16);
         assert!(session.overlay.is_none());
         session.apply(Intent::Next, &mut orbit);
         assert_eq!(session.city, 0);

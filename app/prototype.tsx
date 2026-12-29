@@ -45,7 +45,7 @@ const campaigns = [
     id: "canteen",
     name: "Vegane Mensa",
     icon: Utensils,
-    effect: `+${rules.canteen} pro Monat`,
+    effect: `+${rules.canteen} pro Jahr`,
   },
   {
     id: "tour",
@@ -62,12 +62,12 @@ function Guide() {
     <>
       <h2>So spielst du</h2>
       <p>
-        Erreiche in {rules.months} Monaten einen veganen Anteil von{" "}
-        {rules.target} % im Schnitt über alle {cities.length} Städte. Jede Stadt
-        zählt gleich viel.
+        Erreiche in {rules.years} Jahren einen veganen Anteil von {rules.target}{" "}
+        % im Schnitt über alle {cities.length} Städte. Jede Stadt zählt gleich
+        viel.
       </p>
       <p>
-        Du startest mit {rules.initial} % in einer Stadt. Wähle jeden Monat eine
+        Du startest mit {rules.initial} % in einer Stadt. Wähle jedes Jahr eine
         Aktion in einer Stadt mit veganer Community. Alle Zugewinne zählen in
         Prozentpunkten.
       </p>
@@ -76,7 +76,7 @@ function Guide() {
           <b>Streetfood</b> bringt sofort {rules.festival} Punkte vor Ort.
         </li>
         <li>
-          <b>Vegane Mensa</b> bringt ab sofort jeden Monat {rules.canteen}{" "}
+          <b>Vegane Mensa</b> bringt ab sofort jedes Jahr {rules.canteen}{" "}
           Punkte. Pro Stadt kannst du eine eröffnen.
         </li>
         <li>
@@ -86,7 +86,7 @@ function Guide() {
       </ul>
       <p>
         Ab {rules.spread} % wächst jede verbundene Stadt automatisch um einen
-        Punkt pro Monat. Die grünen Linien zeigen dir, wo das schon passiert.
+        Punkt pro Jahr. Die grünen Linien zeigen dir, wo das schon passiert.
       </p>
       <small>Alle Zahlen sind erfundene Spielwerte.</small>
     </>
@@ -156,9 +156,9 @@ export default function Home() {
             <div>
               <CalendarDays />
               <span>
-                {text.month}{" "}
+                {text.year}{" "}
                 <b>
-                  {game.monthsPlayed + (ended ? 0 : 1)} / {rules.months}
+                  {game.yearsPlayed + (ended ? 0 : 1)} / {rules.years}
                 </b>
               </span>
             </div>
@@ -291,7 +291,7 @@ export default function Home() {
           <Guide />
         ) : modal === "end" && game ? (
           <>
-            <small>{text.after(game.monthsPlayed)}</small>
+            <small>{text.after(game.yearsPlayed)}</small>
             <h2>{result(game) === "won" ? text.won : text.lost}</h2>
             <p>
               {text.worldwide} <strong>{format(share)} %</strong>{" "}

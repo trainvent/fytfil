@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Prototype from "../prototype";
+import Globe from "./globe";
 
 export const metadata: Metadata = {
   title: "Fytfil – Prototyp spielen",
   alternates: { canonical: "/prototyp" },
 };
 
-export default Prototype;
+export default Globe;

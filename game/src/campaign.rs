@@ -1,7 +1,7 @@
 use Action::*;
 
 pub const GOAL: u16 = 60;
-pub const MONTHS: u8 = 18;
+pub const YEARS: u8 = 30;
 pub const SEED: u8 = 5;
 pub const SPREAD: u8 = 20;
 pub const TOUR_MIN: u8 = 10;
@@ -10,6 +10,7 @@ const PACE_WEIGHT: f32 = 2.8;
 const LATE_PRESSURE: f32 = 3.5;
 const RECOVERY_WEIGHT: f32 = 0.6;
 const PROJECTION_LIMIT: f32 = 0.85;
+const ANNUAL_CLIMATE_CHANGE: f32 = 0.085;
 const FIRE_THRESHOLD: f32 = -0.55;
 const DROUGHT_THRESHOLD: f32 = -0.12;
 const RECOVERY_THRESHOLD: f32 = 0.12;
@@ -24,16 +25,16 @@ pub const INITIATIVES: [Initiative; 4] = [
     Initiative::Congress,
     Initiative::Forest,
 ];
-pub const MARCH_LOCAL: u8 = 12;
-pub const MARCH_NEIGHBOR: u8 = 2;
+pub const MARCH_LOCAL: u8 = 8;
+pub const MARCH_NEIGHBOR: u8 = 1;
 pub const RALLY_MIN: usize = 4;
-pub const RALLY_GAIN: u8 = 4;
-pub const CONGRESS_LOCAL: u8 = 8;
+pub const RALLY_GAIN: u8 = 3;
+pub const CONGRESS_LOCAL: u8 = 5;
 pub const CONGRESS_DURATION: u8 = 3;
-pub const CONGRESS_NEIGHBOR: u8 = 2;
-pub const FOREST_GAIN: u8 = 2;
-pub const TREES_PER_MONTH: u32 = 1000;
-const FOREST_RECOVERY: f32 = 0.012;
+pub const CONGRESS_NEIGHBOR: u8 = 1;
+pub const FOREST_GAIN: u8 = 1;
+pub const TREES_PER_YEAR: u32 = 12_000;
+const FOREST_RECOVERY: f32 = 0.006;
 const FOREST_LIMIT: f32 = 0.18;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
@@ -61,16 +62,16 @@ impl Action {
     }
     fn base(self) -> u8 {
         match self {
-            Festival => 16,
-            Kitchen => 3,
-            Tour => 5,
+            Festival => 11,
+            Kitchen => 1,
+            Tour => 3,
         }
     }
     fn bonus(self) -> u8 {
         match self {
-            Festival => 6,
+            Festival => 4,
             Kitchen => 1,
-            Tour => 2,
+            Tour => 1,
         }
     }
 }
@@ -145,7 +146,9 @@ pub fn neighbors(id: usize) -> impl Iterator<Item = usize> {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Campaign {
-    pub month: u8,
+    pub year: u8,
+    climate_score: f32,
+    previous_landscape: Landscape,
     pub support: [u8; COUNT],
     pub kitchens: [u8; COUNT],
     pub gains: [u8; COUNT],
@@ -197,7 +200,9 @@ impl Campaign {
         let mut support = [0; COUNT];
         support[start] = SEED;
         Self {
-            month: 0,
+            year: 0,
+            climate_score: 0.,
+            previous_landscape: Landscape::Balance,
             support,
             kitchens: [0; COUNT],
             gains: [0; COUNT],
@@ -218,9 +223,9 @@ impl Campaign {
     }
 
     // A fictional tug of war between elapsed time and the movement's reach.
-    fn score(month: u8, total: u16) -> f32 {
+    fn score(year: u8, total: u16) -> f32 {
         let progress = (total - SEED as u16) as f32 / (GOAL * COUNT as u16 - SEED as u16) as f32;
-        let time = month as f32 / MONTHS as f32;
+        let time = year as f32 / YEARS as f32;
         let pace = progress - time;
         let recovery = RECOVERY_WEIGHT * progress.powi(3);
         (recovery + (PACE_WEIGHT + LATE_PRESSURE * time) * pace
@@ -228,30 +233,34 @@ impl Campaign {
             .clamp(-PROJECTION_LIMIT, PROJECTION_LIMIT)
     }
 
-    pub fn forest_months(&self, id: usize, month: u8) -> u8 {
-        self.forests[id].map_or(0, |start| month.saturating_sub(start))
+    pub fn forest_years(&self, id: usize, year: u8) -> u8 {
+        self.forests[id].map_or(0, |start| year.saturating_sub(start))
     }
 
-    fn planting_months(&self, month: u8) -> u32 {
+    fn planting_years(&self, year: u8) -> u32 {
         (0..COUNT)
-            .map(|i| u32::from(self.forest_months(i, month)))
+            .map(|i| u32::from(self.forest_years(i, year)))
             .sum()
     }
 
     pub fn trees(&self) -> u32 {
-        self.planting_months(self.month) * TREES_PER_MONTH
+        self.planting_years(self.year) * TREES_PER_YEAR
     }
 
-    fn ongoing_climate(&self, month: u8, total: u16) -> f32 {
-        let recovery = self.planting_months(month) as f32 * FOREST_RECOVERY;
-        (Self::score(month, total) + recovery.min(FOREST_LIMIT)).min(PROJECTION_LIMIT)
+    fn update_climate(&mut self) {
+        let recovery = self.planting_years(self.year) as f32 * FOREST_RECOVERY;
+        let target = (Self::score(self.year, self.total()) + recovery.min(FOREST_LIMIT))
+            .min(PROJECTION_LIMIT);
+        self.previous_landscape = Landscape::from_score(self.climate_score);
+        self.climate_score +=
+            (target - self.climate_score).clamp(-ANNUAL_CLIMATE_CHANGE, ANNUAL_CLIMATE_CHANGE);
     }
 
     pub fn climate(&self) -> f32 {
         match self.outcome() {
             Some(Outcome::Won) => 1.,
             Some(Outcome::Lost) => -1.,
-            None => self.ongoing_climate(self.month, self.total()),
+            None => self.climate_score,
         }
     }
 
@@ -260,15 +269,13 @@ impl Campaign {
     }
 
     pub fn turning_point(&self) -> bool {
-        let gain: u16 = self.gains.iter().map(|&v| u16::from(v)).sum();
-        let previous = self.ongoing_climate(self.month.saturating_sub(1), self.total() - gain);
-        self.landscape() != Landscape::from_score(previous)
+        self.landscape() != self.previous_landscape
     }
 
     pub fn outcome(&self) -> Option<Outcome> {
         if self.total() >= GOAL * COUNT as u16 {
             Some(Outcome::Won)
-        } else if self.month >= MONTHS {
+        } else if self.year >= YEARS {
             Some(Outcome::Lost)
         } else {
             None
@@ -276,13 +283,13 @@ impl Campaign {
     }
 
     pub fn event(&self) -> Option<Event> {
-        let (name, action) = match self.month + 1 {
-            3 => ("Campuswoche", Kitchen),
-            6 => ("Sommerfest", Festival),
-            9 => ("Bahnfestival", Tour),
-            12 => ("Semesterstart", Kitchen),
-            15 => ("Weltvegantag", Festival),
-            18 => ("Welttournee", Tour),
+        let (name, action) = match self.year + 1 {
+            5 => ("Campuswoche", Kitchen),
+            10 => ("Sommerfest", Festival),
+            15 => ("Bahnfestival", Tour),
+            20 => ("Semesterstart", Kitchen),
+            25 => ("Weltvegantag", Festival),
+            30 => ("Welttournee", Tour),
             _ => return None,
         };
         Some(Event { name, action })
@@ -350,7 +357,7 @@ impl Campaign {
                 self.support[id] += CONGRESS_LOCAL;
                 self.congresses[id] = CONGRESS_DURATION;
             }
-            Initiative::Forest => self.forests[id] = Some(self.month),
+            Initiative::Forest => self.forests[id] = Some(self.year),
         }
         self.last_initiative = Some(initiative);
         self.settle(before);
@@ -377,15 +384,12 @@ impl Campaign {
     }
 
     fn settle(&mut self, before: [u8; COUNT]) {
-        // Every city spreads from the same snapshot. A newly reached city can only relay next month.
+        // Every city spreads from the same snapshot. A newly reached city can only relay next year.
         let network = self.support;
         for i in 0..COUNT {
-            let incoming: u8 = neighbors(i)
-                .map(|j| {
-                    u8::from(network[j] >= SPREAD)
-                        + u8::from(self.congresses[j] > 0) * CONGRESS_NEIGHBOR
-                })
-                .sum();
+            let spread = neighbors(i).any(|j| network[j] >= SPREAD);
+            let lectures = neighbors(i).filter(|&j| self.congresses[j] > 0).count() as u8;
+            let incoming = u8::from(spread) + lectures * CONGRESS_NEIGHBOR;
             let kitchen = self.kitchens[i] + u8::from(self.forests[i].is_some()) * FOREST_GAIN;
             self.support[i] = (network[i] + kitchen + incoming).min(MAX);
             self.gains[i] = self.support[i] - before[i];
@@ -393,7 +397,8 @@ impl Campaign {
         for remaining in &mut self.congresses {
             *remaining = remaining.saturating_sub(1);
         }
-        self.month += 1;
+        self.year += 1;
+        self.update_climate();
     }
 }
 
@@ -407,28 +412,28 @@ mod tests {
         let mut game = Campaign::new(BERLIN);
         assert!(!game.organize(BERLIN, Rally));
         assert!(!game.organize(0, March));
-        assert_eq!(game.month, 0);
+        assert_eq!(game.year, 0);
         assert!(game.organize(BERLIN, March));
-        assert_eq!(game.support, [0, 2, 0, 0, 17, 2, 0, 2, 2, 0]);
+        assert_eq!(game.support, [0, 1, 0, 0, 13, 1, 0, 1, 1, 0]);
         assert!(!game.organize(BERLIN, March));
         assert!(game.can_organize(1, March));
         assert!(game.organize(1, Rally));
-        assert_eq!(game.support, [0, 7, 0, 0, 21, 7, 0, 7, 7, 0]);
+        assert_eq!(game.support, [0, 4, 0, 0, 16, 4, 0, 4, 4, 0]);
         assert!(!game.organize(BERLIN, Rally));
-        assert_eq!(game.month, 2);
+        assert_eq!(game.year, 2);
     }
 
     #[test]
-    fn congress_lasts_three_months_including_the_opening_month() {
+    fn congress_lasts_three_years_including_the_opening_year() {
         let mut game = Campaign::new(BERLIN);
         assert!(game.organize(BERLIN, Congress));
-        assert_eq!(game.support[BERLIN], 13);
-        assert_eq!(game.support[1], 2);
+        assert_eq!(game.support[BERLIN], 10);
+        assert_eq!(game.support[1], 1);
         assert!(!game.organize(BERLIN, Congress));
         game.organize(BERLIN, Forest);
         game.act(BERLIN, Kitchen);
-        assert_eq!(game.support[1], 6);
-        assert_eq!(game.month, 3);
+        assert_eq!(game.support[1], 3);
+        assert_eq!(game.year, 3);
         assert!(game.can_organize(BERLIN, Congress));
         game.act(BERLIN, Festival);
         assert_eq!(game.gains[1], 1);
@@ -438,15 +443,16 @@ mod tests {
     fn forest_chapters_plant_independently_and_recover_land() {
         let mut game = Campaign::new(BERLIN);
         assert!(game.organize(BERLIN, Forest));
-        assert_eq!(game.trees(), TREES_PER_MONTH);
-        assert_eq!(game.support[BERLIN], 7);
-        assert!(game.climate() > Campaign::score(game.month, game.total()));
+        assert_eq!(game.trees(), TREES_PER_YEAR);
+        assert_eq!(game.support[BERLIN], 6);
+        assert!(game.climate() > Campaign::score(game.year, game.total()));
         assert!(!game.organize(BERLIN, Forest));
         assert!(!game.organize(1, Forest));
         game.act(BERLIN, Festival);
+        game.act(BERLIN, Festival);
         assert!(game.organize(1, Forest));
-        assert_eq!(game.month, 3);
-        assert_eq!(game.trees(), 4 * TREES_PER_MONTH);
+        assert_eq!(game.year, 4);
+        assert_eq!(game.trees(), 5 * TREES_PER_YEAR);
         assert_eq!(game.gains[1], FOREST_GAIN + 1);
         assert_eq!(game.gains[BERLIN], FOREST_GAIN);
     }
@@ -456,7 +462,7 @@ mod tests {
         let mut game = Campaign::new(BERLIN);
         game.support = [99, 99, 99, 99, 99, 99, 0, 0, 0, 0];
         assert!(game.organize(BERLIN, Rally));
-        assert_eq!(game.support, [100, 100, 100, 100, 100, 100, 2, 2, 1, 0]);
+        assert_eq!(game.support, [100, 100, 100, 100, 100, 100, 1, 1, 1, 0]);
         assert_eq!(game.outcome(), Some(Outcome::Won));
         let final_state = game.clone();
         for project in INITIATIVES {
@@ -472,12 +478,20 @@ mod tests {
         assert!(!game.turning_point());
         game.act(BERLIN, Tour);
         assert_eq!(game.climate(), 0.);
-        for id in [BERLIN, 5, 7] {
-            game.act(id, Festival);
+        for _ in 0..4 {
+            game.act(BERLIN, Festival);
         }
         assert_eq!(game.landscape(), Landscape::Drought);
-        for id in [3, 2, 2, 2, 2] {
-            game.act(id, Festival);
+        for id in [BERLIN, 1, 7, 8, 5] {
+            game.act(id, Kitchen);
+        }
+        for _ in 0..10 {
+            let previous = game.climate();
+            game.act(BERLIN, Tour);
+            assert!((game.climate() - previous).abs() <= ANNUAL_CLIMATE_CHANGE + f32::EPSILON);
+            if game.landscape() == Landscape::Recovery {
+                break;
+            }
         }
         assert_eq!(game.landscape(), Landscape::Recovery);
         assert!(game.turning_point());
@@ -485,10 +499,10 @@ mod tests {
 
     #[test]
     fn growth_always_helps_at_the_same_point_in_time() {
-        for month in 1..=MONTHS {
+        for year in 1..=YEARS {
             let mut last = -1.;
             for total in SEED as u16..=GOAL * COUNT as u16 {
-                let score = Campaign::score(month, total);
+                let score = Campaign::score(year, total);
                 assert!(score >= last);
                 last = score;
             }
@@ -496,35 +510,39 @@ mod tests {
     }
 
     #[test]
-    fn one_hop_per_month() {
+    fn one_hop_per_year() {
         let mut game = Campaign::new(BERLIN);
         game.act(BERLIN, Festival);
-        assert_eq!(game.support, [0, 1, 0, 0, 21, 1, 0, 1, 1, 0]);
+        assert_eq!(game.reached(), 1);
+        game.act(BERLIN, Festival);
+        assert_eq!(game.support, [0, 1, 0, 0, 27, 1, 0, 1, 1, 0]);
         game.act(BERLIN, Tour);
-        assert_eq!(game.support, [0, 7, 0, 0, 21, 7, 0, 7, 7, 0]);
+        assert_eq!(game.support, [0, 5, 0, 0, 27, 5, 0, 5, 5, 0]);
     }
 
     #[test]
-    fn invalid_actions_are_free_and_monthly_bonus_persists() {
+    fn invalid_actions_are_free_and_annual_bonus_persists() {
         let mut game = Campaign::new(BERLIN);
         game.act(BERLIN, Tour);
         game.act(0, Festival);
-        assert_eq!(game.month, 0);
+        assert_eq!(game.year, 0);
         game.act(BERLIN, Festival);
-        game.act(BERLIN, Tour);
+        for _ in 0..3 {
+            game.act(BERLIN, Tour);
+        }
         game.act(BERLIN, Kitchen);
         game.act(BERLIN, Kitchen);
-        assert_eq!(game.month, 3);
-        assert_eq!(game.kitchens[BERLIN], 5);
+        assert_eq!(game.year, 5);
+        assert_eq!(game.kitchens[BERLIN], 3);
         game.act(1, Festival);
-        assert_eq!(game.gains[BERLIN], 6);
+        assert_eq!(game.gains[BERLIN], 4);
     }
 
     #[test]
     fn each_start_can_win() {
         for start in 0..COUNT {
             let mut game = Campaign::new(start);
-            for _ in 0..MONTHS {
+            for _ in 0..YEARS {
                 if game.outcome().is_some() {
                     break;
                 }
@@ -541,6 +559,7 @@ mod tests {
                 game = best;
             }
             assert_eq!(game.outcome(), Some(Outcome::Won), "{}", CITIES[start].name);
+            assert!((20..=30).contains(&game.year));
             assert_eq!(game.climate(), 1.);
             let final_state = game.clone();
             game.act(start, Tour);
@@ -549,9 +568,24 @@ mod tests {
     }
 
     #[test]
+    fn bonuses_return_every_five_years_and_the_last_action_can_win() {
+        let mut game = Campaign::new(BERLIN);
+        for year in 1..=30 {
+            game.year = year - 1;
+            assert_eq!(game.event().is_some(), year % 5 == 0);
+        }
+        game.support = [57; COUNT];
+        game.support[BERLIN] = 62;
+        assert_eq!(game.outcome(), None);
+        game.act(BERLIN, Tour);
+        assert_eq!(game.year, 30);
+        assert_eq!(game.outcome(), Some(Outcome::Won));
+    }
+
+    #[test]
     fn local_strategy_can_lose() {
         let mut game = Campaign::new(0);
-        for _ in 0..MONTHS {
+        for _ in 0..YEARS {
             let action = if game.allowed(0, Festival) {
                 Festival
             } else {
@@ -559,6 +593,7 @@ mod tests {
             };
             game.act(0, action);
         }
+        assert_eq!(game.year, 30);
         assert_eq!(game.support[0], MAX);
         assert_eq!(game.outcome(), Some(Outcome::Lost));
         assert_eq!(game.climate(), -1.);

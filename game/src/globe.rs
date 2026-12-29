@@ -14,8 +14,8 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 const SAHARA_CENTER: (f32, f32) = (23., 24.);
 const POLAR_CENTER: (f32, f32) = (-12., 82.);
 const CLIMATE_SPEED: f32 = 3.2;
-const NEW_FOREST: f32 = 0.53;
-const FOREST_GROWTH: f32 = 0.04;
+const NEW_FOREST: f32 = 0.08;
+const FOREST_GROWTH: f32 = 0.045;
 const SETTLED: f32 = 0.001;
 const EMBER_START: f32 = -0.48;
 const EMBER_PERIOD: f32 = 4.;
@@ -171,7 +171,7 @@ pub fn support(
     if session.is_changed() {
         material.regions = std::array::from_fn(|i| {
             let strength = visible_game.map_or(0., |game| {
-                let age = game.forest_months(i, game.month);
+                let age = game.forest_years(i, game.year);
                 let forest = if age > 0 {
                     NEW_FOREST + FOREST_GROWTH * age as f32
                 } else {

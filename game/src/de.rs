@@ -26,7 +26,7 @@ fn tree_count(count: u32) -> String {
     if count < THOUSAND {
         return count.to_string();
     }
-    format!("{}.{:03}", count / THOUSAND, count % THOUSAND)
+    format!("{}.{:03}", tree_count(count / THOUSAND), count % THOUSAND)
 }
 
 fn trees(count: u32) -> String {
@@ -80,24 +80,23 @@ pub fn initiative_card(
         Congress => (
             "AUFKLÄRUNGSKONGRESS",
             format!(
-                "+{CONGRESS_LOCAL} vor Ort. Für {CONGRESS_DURATION} Monate erhält jede Nachbarstadt monatlich +{CONGRESS_NEIGHBOR}."
+                "+{CONGRESS_LOCAL} vor Ort. Jede Nachbarstadt erhält {CONGRESS_DURATION} Jahre lang +{CONGRESS_NEIGHBOR} pro Jahr."
             ),
             match game.congresses[city] {
                 0 if !game.can_organize(city, project) => full.into(),
                 0 => "KONGRESS ABHALTEN".into(),
-                1 => "NOCH 1 MONAT AKTIV".into(),
-                n => format!("NOCH {n} MONATE AKTIV"),
+                1 => "NOCH 1 JAHR AKTIV".into(),
+                n => format!("NOCH {n} JAHRE AKTIV"),
             },
         ),
         Forest => (
             "SEITAN FOREST",
             format!(
-                "Monatlich {} neue Bäume und +{FOREST_GAIN} vor Ort durch die vegane Küche.",
-                tree_count(TREES_PER_MONTH)
+                "Jährlich {} neue Bäume und +{FOREST_GAIN} vor Ort durch die vegane Küche.",
+                tree_count(TREES_PER_YEAR)
             ),
             if game.forests[city].is_some() {
-                trees(u32::from(game.forest_months(city, game.month)) * TREES_PER_MONTH)
-                    .to_uppercase()
+                trees(u32::from(game.forest_years(city, game.year)) * TREES_PER_YEAR).to_uppercase()
             } else if game.trees() > 0 {
                 "ORTSGRUPPE GRÜNDEN".into()
             } else {
@@ -109,15 +108,15 @@ pub fn initiative_card(
 
 pub fn headline(session: &Session) -> (String, String) {
     if let Some(game) = &session.game {
-        let month = (game.month + 1).min(MONTHS);
+        let year = (game.year + 1).min(YEARS);
         (
-            format!("MONAT {month} / {MONTHS}     |     {} VEGAN", game.global()),
+            format!("JAHR {year} / {YEARS}     |     {} VEGAN", game.global()),
             format!("Ziel {GOAL} %   ·   {}", landscape(game.landscape())),
         )
     } else {
         (
             CHOOSE.into(),
-            format!("Erreiche weltweit {GOAL} % vegan in {MONTHS} Monaten."),
+            format!("Erreiche weltweit {GOAL} % vegan in {YEARS} Jahren."),
         )
     }
 }
@@ -133,7 +132,7 @@ pub fn effect(game: &Campaign, city: usize, action: Action) -> String {
         }
         _ if !game.allowed(city, action) => "Ziel erreicht".into(),
         Action::Festival => format!("+{n} vor Ort"),
-        Action::Kitchen => format!("+{n} pro Monat"),
+        Action::Kitchen => format!("+{n} pro Jahr"),
         Action::Tour => format!("+{n} je Zielstadt"),
     }
 }
@@ -154,8 +153,13 @@ pub fn news(game: &Campaign, compact: bool) -> String {
     } else {
         let gain: u16 = game.gains.iter().map(|&v| v as u16).sum();
         if gain > 0 {
+            let places = if game.reached() == 1 {
+                "Stadt"
+            } else {
+                "Städte"
+            };
             format!(
-                "Weltweit +{:.1} Punkte{gap}{} Städte erreicht",
+                "Weltweit +{:.1} Punkte{gap}{} {places} erreicht",
                 gain as f32 / COUNT as f32,
                 game.reached()
             )
@@ -171,16 +175,16 @@ pub fn dialog(session: &Session, overlay: Overlay) -> (&'static str, String, Opt
         Overlay::Initiatives => (
             INITIATIVES_LABEL,
             format!(
-                "{} · Monat {} von {MONTHS}",
+                "{} · Jahr {} von {YEARS}",
                 CITIES[session.city].name,
-                session.game.as_ref().map_or(1, |game| game.month + 1)
+                session.game.as_ref().map_or(1, |game| game.year + 1)
             ),
             None,
         ),
         Overlay::Help => (
             "SO SPIELST DU",
             format!(
-                "Erreiche in {MONTHS} Monaten im Schnitt {GOAL} % über alle {COUNT} Städte. Je schneller du wächst, desto eher weicht die Dürre.\n\nStarte mit {SEED} % in einer Stadt. Pro Monat hast du eine Aktion. Streetfood wirkt sofort, eine Mensa jeden Monat. Ab {TOUR_MIN} % erreicht eine Tour alle verbundenen Städte.\n\nAb {SPREAD} % schickt eine Stadt jeden Monat einen Punkt an jede Nachbarstadt. Grüne Aktionen bringen einen Bonus. Unter „Initiativen“ kannst du Proteste und Kongresse organisieren oder Wald pflanzen.\n\nZiehe zum Drehen und zoome mit Mausrad oder zwei Fingern. Unter „Erde“ siehst du, wie sich die Welt verändert."
+                "Erreiche in {YEARS} Jahren im Schnitt {GOAL} % über alle {COUNT} Städte. Die Natur erholt sich über mehrere Jahre.\n\nStarte mit {SEED} % in einer Stadt. Jede Runde steht für ein Jahr und eine Aktion. Streetfood wirkt sofort, eine Mensa jedes Jahr. Ab {TOUR_MIN} % erreicht eine Tour alle verbundenen Städte.\n\nHat eine Nachbarstadt {SPREAD} % erreicht, wächst deine Stadt um einen Punkt pro Jahr. Grüne Aktionen bringen einen Bonus. Unter „Initiativen“ kannst du Proteste und Kongresse organisieren oder Wald pflanzen.\n\nZiehe zum Drehen und zoome mit Mausrad oder zwei Fingern. Unter „Erde“ siehst du, wie sich die Welt verändert."
             ),
             None,
         ),
@@ -243,8 +247,8 @@ pub fn planet(game: &Campaign) -> (String, String, &'static str) {
             return (
                 landscape(game.landscape()).to_uppercase(),
                 format!(
-                    "Kampagne · {} von {MONTHS} Monaten · {} vegan",
-                    game.month,
+                    "Kampagne · {} von {YEARS} Jahren · {} vegan",
+                    game.year,
                     game.global()
                 ),
                 dispatch(game.landscape()),
@@ -254,9 +258,9 @@ pub fn planet(game: &Campaign) -> (String, String, &'static str) {
     (
         title.into(),
         format!(
-            "{} vegan · Ziel {GOAL} % · {} Monate",
+            "{} vegan · Ziel {GOAL} % · {} Jahre",
             game.global(),
-            game.month
+            game.year
         ),
         story,
     )
