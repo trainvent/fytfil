@@ -2,6 +2,7 @@
   "name": "fytfil",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "game:web": "./game/build-web.sh && mkdir -p public/spiel && cp -R game/target/site/. public/spiel/",
     "predev": "npm run game:web",

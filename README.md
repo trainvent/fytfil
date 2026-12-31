@@ -6,7 +6,7 @@ Fytfil ist ein rundenbasiertes Strategiespiel über die Ausbreitung von Veganism
 
 ## Fytfil unterstützen
 
-Der Prototyp ist kostenlos spielbar. Die [Unterstützungsseite](https://fytfil.com/donate) verlinkt [Leon auf GitHub Sponsors](https://github.com/sponsors/leonmarq) und den [Kontakt für Organisationen](mailto:finance@trainvent.com?subject=Fytfil%20unterst%C3%BCtzen). Der Quellcode steht unter der [GPL-3.0](LICENSE).
+Der Prototyp ist kostenlos spielbar. Die [Unterstützungsseite](https://fytfil.com/donate) verlinkt [Leon auf GitHub Sponsors](https://github.com/sponsors/leonmarq) und den [Kontakt für Organisationen](mailto:finance@trainvent.com?subject=Fytfil%20unterst%C3%BCtzen). Der Quellcode steht unter der [MIT-Lizenz](LICENSE).
 
 ## Eine Partie in 30 Jahreszügen
 
@@ -78,4 +78,4 @@ Bei Änderungen an der Grundkarte erzeugt `npm run map` die Website-Karte und `n
 
 Das Bevy-Spiel verwendet [Barlow und Barlow Condensed](https://github.com/jpt/barlow) unter der [SIL Open Font License](game/assets/OFL.txt).
 
-Website mit Erdgrafik, Spielanleitung und Unterstützungsseite, Kartenerzeugung, beide Spielvarianten mit Jahreszügen, Bevy-Globus samt Initiativen und Landschaftswandel, Web-Build, Tests und README wurden mit KI-Unterstützung von OpenAI erstellt oder wesentlich überarbeitet.
+Website mit Erdgrafik, Spielanleitung und Unterstützungsseite, Kartenerzeugung, beide Spielvarianten mit Jahreszügen, Bevy-Globus samt Initiativen und Landschaftswandel, Web-Build, Tests, Lizenzangaben und README wurden mit KI-Unterstützung von OpenAI erstellt oder wesentlich überarbeitet.
