@@ -134,6 +134,7 @@
   display: flex;
   gap: 12px;
 }
+.support,
 .controls button,
 .galleryHead button {
   width: var(--control);
@@ -146,9 +147,40 @@
   width: 44%;
   height: 44%;
 }
+.support {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  gap: 0.6em;
+  padding-inline: 1.15em;
+  color: white;
+  border-radius: var(--control);
+  text-decoration: none;
+  font-size: clamp(14px, 1vw, 20px);
+  font-weight: 650;
+}
+.support svg {
+  color: var(--lime);
+  width: 1.3em;
+  height: 1.3em;
+}
+.support:hover svg {
+  fill: currentColor;
+}
+@media (max-width: 520px) {
+  .support {
+    width: var(--control);
+    justify-content: center;
+    padding: 0;
+  }
+  .support span {
+    display: none;
+  }
+}
 .motion svg {
   fill: currentColor;
 }
+.support:hover,
 .controls button:hover,
 .galleryHead button:hover {
   color: var(--lime);
@@ -249,6 +281,7 @@
   box-shadow: 0 0 38px #adf83340;
   transform: translateY(-2px);
 }
+.support:focus-visible,
 .play:focus-visible {
   outline: 3px solid white;
   outline-offset: 4px;

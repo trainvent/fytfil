@@ -8,6 +8,7 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
+  Heart,
   MapPin,
   Maximize,
   Minimize,
@@ -17,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { cities, rules } from "./game";
+import Brand from "./components/brand";
 import Planet from "./components/planet";
 import styles from "./poster.module.css";
 
@@ -26,6 +28,7 @@ const copy = {
   emphasis: "grün.",
   pitch: `Deine Bewegung beginnt in einer Stadt. Schaffst du es, in ${rules.years} Jahren ${rules.target} % der Welt für Veganismus zu gewinnen?`,
   play: "Prototyp spielen",
+  support: "Unterstützen",
   guide: "So spielst du",
   pause: "Animation anhalten",
   resume: "Animation fortsetzen",
@@ -61,6 +64,7 @@ const slides = [
   },
 ];
 const prototypeUrl = "/prototyp";
+const supportUrl = "/donate";
 
 function PlayLink() {
   return (
@@ -154,11 +158,17 @@ export default function Home() {
     <main className={styles.poster} data-paused={paused}>
       <Planet />
       <header className={styles.masthead}>
-        <div className="brand">
-          <span />
-          FYT<span className="accent">FIL</span>
-        </div>
+        <Brand />
         <div className={styles.controls}>
+          <Link
+            className={styles.support}
+            href={supportUrl}
+            aria-label={copy.support}
+            title={copy.support}
+          >
+            <Heart aria-hidden="true" />
+            <span>{copy.support}</span>
+          </Link>
           <button
             className={styles.motion}
             aria-label={motionLabel}

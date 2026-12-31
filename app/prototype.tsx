@@ -19,6 +19,7 @@ import {
   Utensils,
   X,
 } from "lucide-react";
+import Brand from "./components/brand";
 import { World } from "./components/world";
 import {
   type Action,
@@ -139,10 +140,7 @@ export default function Home() {
     <main className={game ? "playing" : ""}>
       <World game={game} selected={selected} select={select} />
       <header>
-        <div className="brand">
-          <span />
-          FYT<span className="accent">FIL</span>
-        </div>
+        <Brand />
         {!game ? (
           <div className="mission">
             <h1>{text.startCity}</h1>
