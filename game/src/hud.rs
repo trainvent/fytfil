@@ -172,7 +172,7 @@ impl Frame<'_, '_, '_> {
             });
             e
         };
-        let dot = |r| area(-r, -r, r * 2., r * 2.);
+        let dot = |r: f32| area(-r, -r, r * 2., r * 2.);
         if selected {
             part(
                 self,
